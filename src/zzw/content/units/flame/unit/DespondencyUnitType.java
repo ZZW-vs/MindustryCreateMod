@@ -90,7 +90,8 @@ public class DespondencyUnitType extends DesolationUnitType{
 
                     reload = 3f * 60f;
 
-                    bullet = new BulletType(0f, 9000f);
+                    // ★ 面板伤害随普通伤害削弱同步下调 (实际伤害见 EndAntiAirWeapon)。
+                    bullet = new BulletType(0f, 9000f * zzw.content.units.flame.FlameUtils.DES_DAMAGE_SCALE);
                 }},
 
                 new LaserWeapon(this.name + "-laser"){{
@@ -178,6 +179,18 @@ public class DespondencyUnitType extends DesolationUnitType{
                 }
             }
         }
+    }
+
+    /**
+     * 面板攻击距离: 消沉所有武器统一 200 格。
+     *
+     * <p>★ 修复"面板数值还是很高": 主激光的实际射程是 {@code length / 2} (200 格),
+     * 但 {@link zzw.content.blocks.turrets.TurretRangeUtil#reach} 会把
+     * {@code ContinuousBulletType.length} (3200) 当成射程, 面板因此显示 400 格。</p>
+     */
+    @Override
+    public float maxWeaponReach(){
+        return DES_RANGE;
     }
 
     @Override

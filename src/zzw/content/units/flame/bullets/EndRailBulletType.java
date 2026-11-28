@@ -63,7 +63,7 @@ public class EndRailBulletType extends BulletType{
     });
 
     public EndRailBulletType(){
-        super(0f, 22000f);
+        super(0f, 22000f * FlameUtils.DES_DAMAGE_SCALE);
         pierceBuilding = true;
         pierce = true;
         reflectable = false;

@@ -1,13 +1,10 @@
 package zzw.content.units.flame.unit.weapons;
 
-import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
-import arc.math.Interp;
 import arc.math.Mathf;
 import arc.math.Rand;
 import arc.math.geom.Vec2;
@@ -15,13 +12,10 @@ import arc.struct.Seq;
 import arc.util.Time;
 import arc.util.Tmp;
 import mindustry.content.Fx;
-import mindustry.entities.Effect;
 import mindustry.entities.bullet.BulletType;
 import mindustry.entities.units.WeaponMount;
-import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
 import mindustry.graphics.Drawf;
-import mindustry.graphics.InverseKinematics;
 import mindustry.graphics.Layer;
 import mindustry.type.Weapon;
 import zzw.content.units.flame.FlameBatches;
@@ -29,7 +23,6 @@ import zzw.content.units.flame.FlameOutSFX;
 import zzw.content.units.flame.FlamePal;
 import zzw.content.units.flame.FlameUtils;
 import zzw.content.units.flame.effects.FlameFX;
-import zzw.content.units.flame.effects.Fragmentation.FragmentEntity;
 import zzw.content.units.flame.effects.SpecialDeathEffects;
 import zzw.content.units.flame.entities.DesShockWaveEntity;
 import zzw.content.units.flame.entities.DesSpearEntity;
@@ -310,12 +303,6 @@ public class EndDespondencyWeapon extends Weapon{
                 return s.fade < 0f;
             });
         }
-        if(!m.fragHands.isEmpty()){
-            for(FragmentHands h : m.fragHands){
-                h.update(unit, m);
-            }
-            m.fragHands.remove(h -> h.fade >= 1f);
-        }
     }
 
     void destroyStrays(Unit unit, DespondencyMount mount){
@@ -404,16 +391,20 @@ public class EndDespondencyWeapon extends Weapon{
                 batch.goreColor = eff.hasInternal ? eff.internalColor : FlamePal.blood;
                 batch.sound = eff.deathSound;
                 batch.onDeathFunc = eff.fragDeath;
+                // ★ 用户要求: 不再出现"手撕单位"演出 —— 碎片不再被隐形的手抓住/投掷,
+                //   而是按普通碎裂向四周抛散。
+                int[] fragCount = {0};
                 batch.fragFunc = e -> {
-                    e.z = 0f;
-                    e.lifetime = 4f * 60f + Mathf.random(25f);
-                    e.impact = true;
-                    e.vx = 0f;
-                    e.vy = 0f;
-                    e.vz = 0f;
-                    e.vr = 0f;
+                    fragCount[0]++;
 
-                    m.fragHands.add(new FragmentHands(unit, Mathf.range(4f), Mathf.range(24f), u, e));
+                    e.z = Mathf.random(0f, 0.4f);
+                    e.lifetime = 3f * 60f + Mathf.random(45f);
+                    e.impact = false;
+                    float ang = Mathf.random(360f), spd = Mathf.random(2f, 6f);
+                    e.vx = Mathf.cosDeg(ang) * spd;
+                    e.vy = Mathf.sinDeg(ang) * spd;
+                    e.vz = Mathf.random(1.5f, 4f);
+                    e.vr = Mathf.range(5f);
                 };
 
                 // ★ 截获绘制前先把 Draw 颜色复位为白色: FragmentationBatch 只在
@@ -423,7 +414,7 @@ public class EndDespondencyWeapon extends Weapon{
 
                 // ★ 兜底: 若这次截获没生成任何碎片 (目标已不可绘制等), 直接走
                 //   常规死亡演出 + 重击特效, 保证"拍碎 + 血"一定能看到。
-                if(m.fragHands.isEmpty()){
+                if(fragCount[0] == 0){
                     eff.deathUnit(u, u.x, u.y, unit.angleTo(u));
                     FlameFX.desCreepHeavyHit.at(u.x, u.y, unit.angleTo(u), 1.2f);
                 }
@@ -520,12 +511,22 @@ public class EndDespondencyWeapon extends Weapon{
         unit.type.applyColor(unit);
         Draw.color(Color.white);
 
-        // ★ 用户要求: 大招不再渲染手臂 (上臂/前臂/爪/握持武器), 只保留投出的武器本体
-        //   与施法光环; 处决用的碎片化/击碎逻辑不受影响。
+        // ★ 用户要求: 不再渲染手臂 (上臂/前臂/爪), 但保留大招"展示武器"演出 ——
+        //   悬浮武器扇面 + 施法光环, 投出的长矛同样在此绘制。
         if(!m.spears.isEmpty()){
+            float z = Draw.z();
             for(SpearHolder spear : m.spears){
+                Draw.z(Math.min(spear.spear.getZ(), z));
                 spear.spear.drawRaw();
             }
+            Draw.z(z);
+        }
+
+        // ★ 只画武器本体, 不画四肢与爪 (左右两侧对称, 构成环绕的武器阵列)。
+        for(DespondencyArm arm : arms){
+            if(m.times[arm.id] <= 0.001f) continue;
+            arm.drawWeapon(unit, m.times[arm.id], false);
+            arm.drawWeapon(unit, m.times[arm.id], true);
         }
         Draw.reset();
     }
@@ -559,7 +560,6 @@ public class EndDespondencyWeapon extends Weapon{
         boolean spearCollided = false;
         float spearCollidedTime;
 
-        Seq<FragmentHands> fragHands = new Seq<>();
         boolean targetDestroyed = false;
 
         float magicIn, magicOut;
@@ -568,154 +568,6 @@ public class EndDespondencyWeapon extends Weapon{
             super(w);
 
             times = new float[((EndDespondencyWeapon)w).arms.size];
-        }
-    }
-
-    class FragmentHands{
-        /** ★ FO 原版是全局静态临时向量；这里改成每个手部实例自己的槽位，避免多台消沉互相覆盖。 */
-        final Vec2 v1 = new Vec2(), v2 = new Vec2(), v3 = new Vec2(), v4 = new Vec2(), v5 = new Vec2(), v6 = new Vec2();
-
-        float time, timeB;
-        float fade;
-        float length;
-        boolean flipped;
-
-        //source position
-        float sx, sy;
-        //position of targeted unit
-        float tx, ty;
-        //hand position, joint position
-        float hx, hy, jx, jy;
-
-        float cx, cy, cr;
-        FragmentEntity frag;
-        boolean holding, move2;
-
-        float nx, ny;
-        float delay;
-        float scl;
-
-        FragmentHands(Unit owner, float x, float y, Unit target, FragmentEntity f){
-            frag = f;
-
-            tx = target.x;
-            ty = target.y;
-
-            Vec2 v = v1.trns(owner.rotation, x, y).add(owner.x, owner.y);
-            hx = jx = v.x;
-            hy = jy = v.y;
-            sx = x;
-            sy = y;
-
-            length = f.dst(v.x, v.y) * 1.1f;
-            flipped = y < 0;
-            delay = Mathf.random(60f);
-            scl = Math.min(Mathf.pow((f.boundSize / 24f), 0.5f), 2f);
-        }
-
-        void update(Unit unit, DespondencyMount mount){
-            if((delay -= Time.delta) > 0) return;
-            time = Mathf.clamp(time + Time.delta / 25f);
-
-            Vec2 src = v6.trns(unit.rotation, sx, sy).add(unit);
-            if(!holding){
-                Vec2 t = v1.trns(unit.rotation, sx, sy).add(unit).lerp(frag, time);
-                hx = t.x;
-                hy = t.y;
-                float ang = Angles.angle(jx, jy, hx, hy);
-                if(time >= 1f){
-                    v5.set(frag.x - hx, frag.y - hy).rotate(-ang);
-                    cr = frag.rotation - ang;
-                    cx = v5.x;
-                    cy = v5.y;
-                    holding = true;
-
-                    if(frag.main.explosionSound != Sounds.none) frag.main.explosionSound.at(frag.x, frag.y, Mathf.random(0.9f, 1.1f) * Math.max(1f / (1f + (frag.area - 8f) / 70f), 0.5f), Mathf.clamp(frag.area / 8.1f));
-                    frag.main.explosionEffect.at(frag.x, frag.y, frag.area / 2.2f, frag.main.effectColor);
-                    Effect.shake(frag.area / 3.2f, frag.area / 4.2f, frag.x, frag.y);
-                    if(frag.main.onDeath != null) frag.main.onDeath.get(frag);
-
-                    float dx = (frag.x - tx) * 2f;
-                    float dy = (frag.y - ty) * 2f;
-                    v4.set(dx, dy).limit(length * 0.6f).add(t).sub(unit).limit(length * 0.9f);
-
-                    v4.rotate(-unit.rotation);
-                    nx = v4.x;
-                    ny = v4.y;
-
-                    int side = (flipped ? -1 : 1) * ny > 0 ? 1 : -1;
-                    ny *= side;
-                }
-            }else{
-                timeB += Time.delta;
-                if(timeB > 40f && !move2){
-                    float angDst = Angles.angleDist(unit.rotation, Angles.angle(src.x, src.y, hx, hy)) * 1.25f;
-                    v3.set(hx, hy).sub(src).rotate(-unit.rotation).setLength(length * 0.95f).rotate((flipped ? -1 : 1) * (7f + angDst));
-                    nx = v3.x;
-                    ny = v3.y;
-                    move2 = true;
-                }
-                float speed = move2 ? Mathf.clamp((timeB - 40f) / 40f) * 0.02f : 0.05f;
-
-                Vec2 v = v4.set(nx, ny).rotate(unit.rotation).add(unit);
-                hx = Mathf.lerpDelta(hx, v.x, speed);
-                hy = Mathf.lerpDelta(hy, v.y, speed);
-            }
-            float time2 = Mathf.clamp(time * 1.75f);
-            InverseKinematics.solve((length / 2f) * time2, (length / 2f) * time2, v2.set(hx, hy).sub(src), !flipped, v3);
-            Vec2 j = v3.add(src);
-            jx = Mathf.lerpDelta(jx, j.x, 0.5f);
-            jy = Mathf.lerpDelta(jy, j.y, 0.5f);
-
-            if(holding){
-                float ang = Angles.angle(jx, jy, hx, hy);
-                Vec2 v = v5.set(cx, cy).rotate(ang).add(hx, hy);
-                frag.x = v.x;
-                frag.y = v.y;
-                frag.rotation = cr + ang;
-            }
-
-            if((!frag.isAdded() || frag.time >= frag.lifetime) || !mount.finalActive){
-                fade += Time.delta / 12f;
-            }
-        }
-
-        void draw(Unit unit){
-            if(delay > 0 || fade >= 1f) return;
-            TextureRegion[][] regs = armRegions;
-            Vec2 src = v1.trns(unit.rotation, sx, sy).add(unit);
-            float ang = Mathf.slerp(Angles.angle(jx, jy, hx, hy), Angles.angle(src.x, src.y, hx, hy), 0.05f);
-            float fin = Mathf.clamp(fade + Mathf.clamp(1f - time * 2f));
-            int s = flipped ? 1 : -1;
-
-            for(int i = 0; i < 2; i++){
-                TextureRegion[] set = regs[i];
-
-                TextureRegion tr = Tmp.tr1, hand = set[3], fore = set[1], hind = set[0];
-                tr.set(hand);
-                float mu = Mathf.lerp(hand.v, hand.v2, 0.5f);
-                tr.setV(Mathf.lerp(hand.v, mu, fin));
-                tr.setV2(Mathf.lerp(hand.v2, mu, fin));
-
-                Draw.rect(tr, hx, hy, tr.width * Draw.scl * scl, tr.height * s * Draw.scl * scl, ang);
-
-                tr.set(fore);
-                mu = Mathf.lerp(fore.v, fore.v2, 0.5f);
-                tr.setV(Mathf.lerp(fore.v, mu, fin));
-                tr.setV2(Mathf.lerp(fore.v2, mu, fin));
-
-                float dx = (hx - jx) * 0.08f, dy = (hy - jy) * 0.08f;
-                drawLimb(tr, jx - dx, jy - dy, hx + dx * 0.2f, hy + dy * 0.2f, tr.height * Draw.scl * scl);
-
-                tr.set(hind);
-                mu = Mathf.lerp(hind.v, hind.v2, 0.5f);
-                tr.setV(Mathf.lerp(hind.v, mu, fin));
-                tr.setV2(Mathf.lerp(hind.v2, mu, fin));
-
-                dx = (jx - src.x) * 0.1f;
-                dy = (jy - src.y) * 0.1f;
-                drawLimb(tr, src.x - dx, src.y - dy, jx + dx, jy + dy, tr.height * Draw.scl * scl);
-            }
         }
     }
 
@@ -767,6 +619,51 @@ public class EndDespondencyWeapon extends Weapon{
 
         DespondencyArm(String name){
             this.name = name;
+        }
+
+        /**
+         * 只绘制握持的武器本体, 不绘制上臂/前臂/爪。
+         *
+         * <p>★ 用户要求"去掉手臂但保留大招展示武器的动画": 这里复用原手臂的
+         * 关节解算得到手掌位置与朝向, 只把武器贴图画出来, 从而形成环绕单位的
+         * 悬浮武器阵列 (左侧 flip=false, 右侧 flip=true)。</p>
+         */
+        void drawWeapon(Unit unit, float progress, boolean flip){
+            if(weapon == null) return;
+
+            int s = flip ? -1 : 1;
+            Vec2 v = Tmp.v1.trns(unit.rotation - 90f, (x + tx * progress) * s, y + ty * progress).add(unit.x, unit.y);
+            float rx = v.x, ry = v.y;
+            float rprog = progress * 0.75f + 0.25f;
+            float fscl = scl + tscl * progress;
+            float len1 = length1 * fscl * rprog, len2 = length2 * fscl * rprog;
+
+            float rot = unit.rotation + (rotation + trot * progress) * s;
+            float rot2 = rot + (180f - (180f - armrot) * progress) * s;
+            float rot3 = rot2 + handrot * progress * s;
+
+            Tmp.v1.trns(rot, len1).add(rx, ry);
+            float j1x = Tmp.v1.x, j1y = Tmp.v1.y;
+            Tmp.v1.trns(rot2, len2).add(j1x, j1y);
+            float j2x = Tmp.v1.x, j2y = Tmp.v1.y;
+            Tmp.v1.trns(rot3, 12f * fscl).add(j2x, j2y);
+            float hx = Tmp.v1.x, hy = Tmp.v1.y;
+
+            float cprog = Mathf.curve(progress, 0f, 0.85f);
+
+            TextureRegion reg = Tmp.tr1;
+            reg.set(weapon);
+
+            float mid = Mathf.lerp(reg.u, reg.u2, Mathf.clamp(0.5f - (weaponOffset / (weapon.width * Draw.scl))));
+            reg.setU(Mathf.lerp(mid, weapon.u, cprog));
+            reg.setU2(Mathf.lerp(mid, weapon.u2, cprog));
+
+            float width = reg.width * fscl * Draw.scl * weaponScl;
+            float height = reg.height * fscl * Draw.scl * weaponScl * s;
+
+            Vec2 v2 = Tmp.v1.trns(rot3, weaponOffset * (width / (weapon.width * Draw.scl)));
+
+            Draw.rect(reg, hx + v2.x, hy + v2.y, width, height, rot3);
         }
 
         void draw(Unit unit, float progress, boolean flip){

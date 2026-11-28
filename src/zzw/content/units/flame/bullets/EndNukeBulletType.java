@@ -33,7 +33,7 @@ import zzw.content.units.flame.unit.empathy.EmpathyDamage;
  */
 public class EndNukeBulletType extends BasicBulletType{
     public EndNukeBulletType(){
-        super(17f, 50000f, "missile-large");
+        super(17f, 50000f * FlameUtils.DES_DAMAGE_SCALE, "missile-large");
         backColor = trailColor = hitColor = FlamePal.red;
         frontColor = FlamePal.red.cpy().mul(2f);
 

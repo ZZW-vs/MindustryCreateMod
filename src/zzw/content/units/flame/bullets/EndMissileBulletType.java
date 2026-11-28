@@ -26,7 +26,7 @@ import zzw.content.units.flame.unit.weapons.EndLauncherWeapon.EndLauncherData;
  */
 public class EndMissileBulletType extends BasicBulletType{
     public EndMissileBulletType(){
-        super(14f, 1000f, "missile-large");
+        super(14f, 1000f * FlameUtils.DES_DAMAGE_SCALE, "missile-large");
         backColor = trailColor = hitColor = FlamePal.red;
         frontColor = FlamePal.red.cpy().mul(2f);
 

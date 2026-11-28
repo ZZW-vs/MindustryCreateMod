@@ -103,7 +103,8 @@ public class EndAntiAirWeapon extends Weapon{
                 hitAirEffect.at(mx, my, Angles.angle(t.x(), t.y(), mountX, mountY), Tmp.c1);
 
                 if(t instanceof Healthc h){
-                    h.damage(h.maxHealth() / 15f + 9000f);
+                    // ★ 普通伤害削弱: 百分比部分减半, 固定部分按 DES_DAMAGE_SCALE 缩放。
+                    h.damage(h.maxHealth() / 30f + 9000f * FlameUtils.DES_DAMAGE_SCALE);
                 }
             }
             mount.reload = 0f;
