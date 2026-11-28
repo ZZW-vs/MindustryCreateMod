@@ -26,7 +26,6 @@ import zzw.content.units.Z_ScarUnits;
 import zzw.content.units.Z_Units;
 import zzw.content.Z_Other;
 import zzw.content.blocks.distribution.Z_Distribution;
-import zzw.content.mechanics.Z_Mechanics;
 import zzw.content.mechanics.torque.Z_Torque;
 
 import static mindustry.content.TechTree.nodeProduce;
@@ -435,18 +434,28 @@ public class Z_TechTree{
         attach(Blocks.tetrativeReconstructor, () -> {
             node(Z_Blocks.recursiveReconstructor);
 
-            // 模块化构造器: 通过模块提升等级, 生产 PU132 高级单位
+            // 模块化构造器: 通过模块提升等级, 按派系分出三条生产分支
             node(Z_Blocks.advanceConstructor, () -> {
                 node(Z_Blocks.advanceConstructorModule);
 
-                node(Z_Units.arcnelidia);
-                node(Z_Units.toxobyte);
-                node(Z_Units.catenapede);
-                node(Z_Units.toxoswarmer);
-                node(Z_Units.exowalker);
-                node(Z_Units.opticaecus);
-                node(Z_Units.chronos);
-                node(Z_Units.enigma);
+                // 瘟疫/虫族系: arcnelidia → toxobyte → catenapede → toxoswarmer
+                node(Z_Units.arcnelidia, () -> {
+                    node(Z_Units.toxobyte, () -> {
+                        node(Z_Units.catenapede, () -> {
+                            node(Z_Units.toxoswarmer);
+                        });
+                    });
+
+                    node(Z_Units.exowalker);
+                });
+
+                // End 系: enigma → chronos / opticaecus
+                node(Z_Units.enigma, () -> {
+                    node(Z_Units.chronos);
+                    node(Z_Units.opticaecus);
+                });
+
+                // Scar 系: hovos
                 node(Z_ScarUnits.hovos);
             });
 
@@ -457,13 +466,9 @@ public class Z_TechTree{
         //endregion
         //region items
 
-        // ★ 铜板 / 铁锭 → 铁板: 铜板厂、铁板厂产出
+        // ★ 铜板: 铜板厂产出; 铁/金系列为观赏性物品, 不入科技树
         attach(Items.copper, () -> {
             nodeProduce(Z_Items.Copper_Sheet);
-
-            nodeProduce(Z_Items.Iron, () -> {
-                nodeProduce(Z_Items.Iron_Sheet);
-            });
         });
 
         attach(Items.lead, () -> {
@@ -476,11 +481,6 @@ public class Z_TechTree{
 
             // ★ 幽金: 矿脉产出, 与镍并列挂在铅之后
             nodeProduce(Z_Items.umbrium);
-
-            // ★ 金锭 → 金板: 金板厂产出
-            nodeProduce(Z_Items.Gold, () -> {
-                nodeProduce(Z_Items.Gold_Sheet);
-            });
         });
 
         attach(Items.graphite, () -> {
@@ -578,13 +578,6 @@ public class Z_TechTree{
             });
             node(Z_Torque.flywheel, () -> {
                 node(Z_Torque.steamPiston);
-            });
-
-            // ★ 机械传动方块: 应力源 → 传动箱 → 齿轮
-            node(Z_Mechanics.stressSource, () -> {
-                node(Z_Mechanics.transmissionBox, () -> {
-                    node(Z_Mechanics.cogwheel);
-                });
             });
 
             // 传动
