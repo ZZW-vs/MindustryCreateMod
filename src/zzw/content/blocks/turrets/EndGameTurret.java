@@ -47,6 +47,7 @@ import zzw.content.units.effects.SlowLightning;
 import zzw.content.units.effects.SpecialFx;
 import zzw.content.units.util.UnityUtils;
 import zzw.util.AntiCheatBuildings;
+import zzw.util.GlitchLabel;
 
 /**
  * EndGameTurret 移植自 PU132 (unity.world.blocks.defense.turrets.EndGameTurret)。
@@ -112,6 +113,9 @@ public class EndGameTurret extends PowerTurret {
 
     /** 需求: 炮台血量为负数 (方块定义里的 health 仍为 68000, 供 maxHealth/面板使用)。 */
     public static final float negativeHealth = -1f;
+
+    /** 面板“湮灭协议”状态行专用的自定义统计项。 */
+    public static final Stat protocolStat = new Stat("create-endgame-protocol");
 
     // ================= 模组内部血量 =================
     // ★ 需求: 血量完全存在模组内部, 不写进游戏自身的 health 字段。
@@ -249,6 +253,14 @@ public class EndGameTurret extends PowerTurret {
         super.setStats();
         // 占位子弹没有意义, 不显示它的弹药信息
         stats.remove(Stat.ammo);
+
+        // ★ 面板氛围: 一行不断跳动的“协议状态”, 让终局看起来在实时索敌。
+        stats.add(protocolStat, table -> table.add(new GlitchLabel(0.22f,
+                "[#ff2b2b]■ 终局协议 已启动 ■[]",
+                "[#ffb347]>> 十六眼 同步锁定中...[]",
+                "[#ff5a5a]ERR// 目标存在性校验失败[]",
+                "[gray]// 0x7F3A 世界线收束中 //[]"
+        )).left());
     }
 
     @Override

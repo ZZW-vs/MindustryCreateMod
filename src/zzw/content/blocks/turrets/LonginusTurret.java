@@ -10,7 +10,9 @@ import mindustry.entities.bullet.BulletType;
 import mindustry.entities.units.BuildPlan;
 import mindustry.graphics.Layer;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
+import mindustry.world.meta.Stat;
 import zzw.content.units.bullets.LonginusSpearBulletType;
+import zzw.util.GlitchLabel;
 
 /**
  * 朗基努斯炮台 (Longinus Turret)。
@@ -27,6 +29,9 @@ import zzw.content.units.bullets.LonginusSpearBulletType;
  * 枪又需要按握持点 (而不是贴图中心) 对齐到炮台中心。</p>
  */
 public class LonginusTurret extends ItemTurret {
+
+    /** 面板“因果锁定”状态行专用的自定义统计项。 */
+    public static final Stat protocolStat = new Stat("create-longinus-protocol");
 
     /** 底座贴图: assets/sprites/blocks/fend/turrets/longinus-base.png (192x192, 原图按 6x6 绘制)。 */
     public TextureRegion baseRegion;
@@ -81,6 +86,19 @@ public class LonginusTurret extends ItemTurret {
         //   Turret 的 shootY 正是沿枪管方向的炮口偏移。
         shootY = (1f - spearPivot) * spearLength;
         shootX = 0f;
+    }
+
+    @Override
+    public void setStats() {
+        super.setStats();
+
+        // ★ 面板氛围: 一行不断跳动的“因果锁定”状态。
+        stats.add(protocolStat, table -> table.add(new GlitchLabel(0.2f,
+                "[#ffd24a]■ 因果锁定 已建立 ■[]",
+                "[#ffb347]>> 全图索敌 1/1[]",
+                "[#ff5a5a]ERR// 目标坐标：已注定[]",
+                "[gray]// 0x51D2 枪已离手 //[]"
+        )).left());
     }
 
     /**

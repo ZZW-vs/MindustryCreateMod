@@ -22,6 +22,7 @@ import mindustry.world.draw.DrawTurret;
 import mindustry.world.meta.Stat;
 import mindustry.world.meta.StatUnit;
 import zzw.content.units.effects.ChargeEffect;
+import zzw.util.GlitchLabel;
 
 /**
  * PU_V8 EndLaserTurret 移植版 (tenmeikiri) - v158/v155.4 适配
@@ -50,6 +51,9 @@ import zzw.content.units.effects.ChargeEffect;
  * 参考: PU_V8 main/src/unity/world/blocks/defense/turrets/EndLaserTurret.java
  */
 public class EndLaserTurret extends PowerTurret {
+    /** 面板“斩断协议”状态行专用的自定义统计项。 */
+    public static final Stat protocolStat = new Stat("create-tenmeikiri-protocol");
+
     public float minDamage = 170f, minDamageTaken = 600f;
     public float resistScl = 0.25f;
     /** 单次受到的伤害上限 (需求: 2500); 单帧异常掉血阈值同步使用该值。 */
@@ -154,6 +158,14 @@ public class EndLaserTurret extends PowerTurret {
                 table.row();
             });
         }
+
+        // ★ 面板氛围: 一行不断跳动的“斩断协议”状态。
+        stats.add(protocolStat, table -> table.add(new GlitchLabel(0.2f,
+                "[#ff2b2b]■ 终结协议 就位 ■[]",
+                "[#ffb347]>> 光束聚焦 99.7%[]",
+                "[#ff5a5a]ERR// 掩体判定：无效[]",
+                "[gray]// 0x9C11 目标截面解析中 //[]"
+        )).left());
     }
 
     public class EndLaserTurretBuild extends PowerTurretBuild {
