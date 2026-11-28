@@ -77,6 +77,33 @@ public class StatUtils{
     }
 
     /**
+     * 带符号与主题色的信息框 (非 End 单位/方块使用, 比 End 框克制)。
+     *
+     * <p>只给标题上主题色并加一个区分符号, 正文保持浅灰, 避免整块面板过度着色。</p>
+     *
+     * @param symbol 标题前缀符号 (如 ◇ / ▸ / ※), 可为空
+     * @param accent 标题与符号的主题色
+     */
+    public static void addAccentBox(Stats stats, Stat stat, String symbol, Color accent, String title, String... lines){
+        stats.add(stat, (StatValue)(table) -> {
+            table.table(Styles.grayPanel, box -> {
+                box.left().defaults().left();
+                if(title != null && !title.isEmpty()){
+                    String head = (symbol == null || symbol.isEmpty() ? "" : symbol + " ") + title;
+                    box.add(head).color(accent);
+                    if(lines.length > 0) box.row();
+                }
+                for(int i = 0; i < lines.length; i++){
+                    String line = lines[i];
+                    if(line == null || line.isEmpty()) continue;
+                    box.add(line).color(Color.lightGray).width(320f).wrap();
+                    if(i < lines.length - 1) box.row();
+                }
+            }).pad(8f).growX();
+        });
+    }
+
+    /**
      * End 阵营专属信息框: 深黑底 + 猩红分隔线 + 红色标题, 比普通灰框更霸气。
      */
     public static void addEndInfoBox(Stats stats, Stat stat, String title, String... lines){

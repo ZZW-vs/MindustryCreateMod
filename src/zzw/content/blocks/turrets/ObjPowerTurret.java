@@ -108,8 +108,9 @@ public class ObjPowerTurret extends PowerTurret {
             });
         }
 
-        // 光束攻击面板信息 (统一定性描述, 不写具体数值)
-        zzw.content.util.StatUtils.addInfoBox(stats, Stat.abilities, "持续光束攻击",
+        // 光束攻击面板信息 (统一定性描述, 不写具体数值; 冷色 ※ 标)
+        zzw.content.util.StatUtils.addAccentBox(stats, Stat.abilities,
+            "※", arc.graphics.Color.valueOf("9fd8ff"), "持续光束攻击",
             "可同时锁定多个目标",
             "持续光束造成高额伤害",
             "覆盖中远距离",

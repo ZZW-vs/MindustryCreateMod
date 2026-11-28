@@ -77,8 +77,9 @@ public class FactoryBoost {
         @Override
         public void setStats() {
             super.setStats();
-            // ★ 传动箱加速机制: 只做定性说明, 不写具体数值
-            zzw.content.util.StatUtils.addInfoBox(stats, Stat.abilities,
+            // ★ 传动箱加速机制: 只做定性说明, 不写具体数值; 琥珀色小标区分工厂面板
+            zzw.content.util.StatUtils.addAccentBox(stats, Stat.abilities,
+                "▸", arc.graphics.Color.valueOf("ffc46b"),
                 Core.bundle.get("stat.create.factoryboost"),
                 Core.bundle.get("stat.create.factoryboost.range"),
                 Core.bundle.get("stat.create.factoryboost.each"),

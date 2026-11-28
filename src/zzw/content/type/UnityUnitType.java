@@ -449,7 +449,9 @@ public class UnityUnitType extends UnitType{
         }
 
         if(maxSouls > 0){
-            zzw.content.util.StatUtils.addInfoBox(stats, zzw.content.util.StatUtils.soulStat,
+            // ★ 灵魂单位: 青色菱标 + 只给标题上色, 正文保持浅灰 (克制风格)
+            zzw.content.util.StatUtils.addAccentBox(stats, zzw.content.util.StatUtils.soulStat,
+                "◇", arc.graphics.Color.valueOf("6fe6ff"),
                 Core.bundle.format("soul.capacity", maxSouls),
                 Core.bundle.get("soul.disabled"));
         }
@@ -478,9 +480,16 @@ public class UnityUnitType extends UnitType{
 
     @Override
     public String displayDescription(){
-        if(antiCheatType == null || description == null) return super.displayDescription();
-        return "[#ff2b2b]" + Core.bundle.format("end.class.header", endRankName()) + "[]\n[lightgray]"
-            + super.displayDescription();
+        if(description == null) return super.displayDescription();
+        if(antiCheatType != null){
+            return "[#ff2b2b]" + Core.bundle.format("end.class.header", endRankName()) + "[]\n[lightgray]"
+                + super.displayDescription();
+        }
+        if(soulTier > 0){
+            return "[#6fe6ff]" + Core.bundle.get("unit.soulclass.header") + "[]\n[lightgray]"
+                + super.displayDescription();
+        }
+        return super.displayDescription();
     }
 
     /** 追加终焉评级框: 故障风协议状态 + 威胁评级 + 复活协议。 */
