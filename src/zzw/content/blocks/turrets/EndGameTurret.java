@@ -48,6 +48,7 @@ import zzw.content.units.effects.SpecialFx;
 import zzw.content.units.util.UnityUtils;
 import zzw.util.AntiCheatBuildings;
 import zzw.util.GlitchLabel;
+import zzw.util.HueLabel;
 
 /**
  * EndGameTurret 移植自 PU132 (unity.world.blocks.defense.turrets.EndGameTurret)。
@@ -116,6 +117,8 @@ public class EndGameTurret extends PowerTurret {
 
     /** 面板“湮灭协议”状态行专用的自定义统计项。 */
     public static final Stat protocolStat = new Stat("create-endgame-protocol");
+    /** 面板“绝对权威”滚动彩条专用的自定义统计项。 */
+    public static final Stat authorityStat = new Stat("create-endgame-authority");
 
     // ================= 模组内部血量 =================
     // ★ 需求: 血量完全存在模组内部, 不写进游戏自身的 health 字段。
@@ -253,6 +256,14 @@ public class EndGameTurret extends PowerTurret {
         super.setStats();
         // 占位子弹没有意义, 不显示它的弹药信息
         stats.remove(Stat.ammo);
+
+        // ★ 权威伤害行: 面板上唯一的“伤害数值”只有两个字 —— 终结。
+        stats.add(Stat.damage, "[#ff2b2b]终 结[] [gray]无视一切减免与复活[]");
+
+        // ★ 全谱段滚动彩条: 只有终局有, 用来拉开与另外两门的层级。
+        stats.add(authorityStat, table -> table.add(new HueLabel(
+                "■ 绝对秒杀 · 无需判定 · 目标不存在 ■", 1.8f, 0f, 360f
+        )).left());
 
         // ★ 面板氛围: 一行不断跳动的“协议状态”, 让终局看起来在实时索敌。
         stats.add(protocolStat, table -> table.add(new GlitchLabel(0.22f,

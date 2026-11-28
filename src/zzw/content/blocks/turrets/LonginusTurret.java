@@ -12,7 +12,7 @@ import mindustry.graphics.Layer;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.meta.Stat;
 import zzw.content.units.bullets.LonginusSpearBulletType;
-import zzw.util.GlitchLabel;
+import zzw.util.HueLabel;
 
 /**
  * 朗基努斯炮台 (Longinus Turret)。
@@ -92,12 +92,9 @@ public class LonginusTurret extends ItemTurret {
     public void setStats() {
         super.setStats();
 
-        // ★ 面板氛围: 一行不断跳动的“因果锁定”状态。
-        stats.add(protocolStat, table -> table.add(new GlitchLabel(0.2f,
-                "[#ffd24a]■ 因果锁定 已建立 ■[]",
-                "[#ffb347]>> 全图索敌 1/1[]",
-                "[#ff5a5a]ERR// 目标坐标：已注定[]",
-                "[gray]// 0x51D2 枪已离手 //[]"
+        // ★ 面板氛围: 金色慢速流动状态行, 节奏比终局、终结更沉稳。
+        stats.add(protocolStat, table -> table.add(new HueLabel(
+                "■ 因果锁定 · 一枪一结论 ■", 0.7f, 38f, 58f
         )).left());
     }
 

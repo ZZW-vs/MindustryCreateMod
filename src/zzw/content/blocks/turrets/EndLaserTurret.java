@@ -22,7 +22,7 @@ import mindustry.world.draw.DrawTurret;
 import mindustry.world.meta.Stat;
 import mindustry.world.meta.StatUnit;
 import zzw.content.units.effects.ChargeEffect;
-import zzw.util.GlitchLabel;
+import zzw.util.HueLabel;
 
 /**
  * PU_V8 EndLaserTurret 移植版 (tenmeikiri) - v158/v155.4 适配
@@ -159,12 +159,9 @@ public class EndLaserTurret extends PowerTurret {
             });
         }
 
-        // ★ 面板氛围: 一行不断跳动的“斩断协议”状态。
-        stats.add(protocolStat, table -> table.add(new GlitchLabel(0.2f,
-                "[#ff2b2b]■ 终结协议 就位 ■[]",
-                "[#ffb347]>> 光束聚焦 99.7%[]",
-                "[#ff5a5a]ERR// 掩体判定：无效[]",
-                "[gray]// 0x9C11 目标截面解析中 //[]"
+        // ★ 面板氛围: 琥珀色流动状态行, 比终局的彩虹彩条克制一档。
+        stats.add(protocolStat, table -> table.add(new HueLabel(
+                "■ 斩断模式 · 持续聚焦 ■", 1f, 8f, 45f
         )).left());
     }
 
