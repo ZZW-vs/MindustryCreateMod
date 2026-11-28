@@ -2157,7 +2157,7 @@ public class Z_Units {
             rotateSpeed = 0.9f;
 
             // PU132: antiCheatType = (6000, 12000, h/560, h/120, 0.6, 7m, 8m, 35, 4)
-            reviveLimit = 5;  // 复活次数 (荒芜者, 用户指定 5 次)
+            reviveLimit = 2;  // 复活次数 (荒芜者, 用户指定 2 次)
             antiCheatType = new zzw.content.units.anticheat.EndCheatVars(
                 6000f, 12000f, health / 560f, health / 120f, 0.6f, 7f * 60f, 8f * 60f, 35f, 4);
 
