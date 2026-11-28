@@ -86,8 +86,7 @@ public class CrucibleRecipes{
         addItem(id++, Z_Items.dirium, 2500, 0.1f, 520);
         addItem(id++, Z_Items.uranium, 1500, 0.1f, 80);
         // ★ 补产出 (方案 A): 原本没有任何产出途径的物品, 先补齐原料注册
-        addItem(id++, Z_Items.Iron, 1500, 0.15f, 60);
-        addItem(id++, Z_Items.Gold, 1100, 0.1f, 60);
+        //   铁锭/金锭为观赏性物品, 不进入坩埚体系
         addItem(id++, Z_Items.xenium, 2200, 0.1f, 400);
         addItem(id++, Z_Items.advanceAlloy, 2000, 0.1f, 300);
         addItem(id++, Z_Items.plagueAlloy, 1800, 0.1f, 250);
@@ -142,34 +141,28 @@ public class CrucibleRecipes{
             needs(Z_Liquids.lava, 1, false, true)));
 
         // ===== 补产出配方 (方案 A): 让原本无产出途径的物品可以通过坩埚获得 =====
-        // 铁锭: 石头 + 煤 → 铁 (救活铁板厂与相关机械方块)
-        recipes.add(new CrucibleRecipe(items.get(Z_Items.Iron), 0.1f, celsiusZero + 1500,
-            needs(Z_Items.stone, 2, false),
-            needs(Items.coal, 1, false)));
-        // 金锭: 石头 + 铅 → 金 (救活金板厂)
-        recipes.add(new CrucibleRecipe(items.get(Z_Items.Gold), 0.08f, celsiusZero + 1600,
-            needs(Z_Items.stone, 2, false),
-            needs(Items.lead, 1, false)));
-        // 泽尼姆: 迪里姆 + 电金 → 泽尼姆 (救活 advance 派系炮台/方块)
-        recipes.add(new CrucibleRecipe(items.get(Z_Items.xenium), 0.06f, celsiusZero + 2200,
+        //   铁锭/金锭属于观赏性物品, 不提供坩埚配方
+        // 泽尼姆: 迪里姆 + 电金×2 → 泽尼姆 (2200°C, 高于迪里姆熔点, 属于 End 高级合金)
+        recipes.add(new CrucibleRecipe(items.get(Z_Items.xenium), 0.05f, celsiusZero + 2200,
             needs(Z_Items.dirium, 1, true),
-            needs(Z_Items.imberium, 1, true)));
-        // 演进合金: 迪里姆 + 超级合金 + 钢 → 演进合金 (打通终端坩埚)
+            needs(Z_Items.imberium, 2, true)));
+        // 演进合金: 迪里姆 + 超级合金×2 + 钢 → 演进合金 (终端坩埚前级)
         recipes.add(new CrucibleRecipe(items.get(Z_Items.advanceAlloy), 0.08f, celsiusZero + 2000,
             needs(Z_Items.dirium, 1, true),
             needs(Z_Items.superAlloy, 2, true),
-            needs(Z_Items.steel, 2, true)));
-        // 感染原: 孢子荚 + 新星液体 → 感染原 (原版 scorch 弹药 + 疫病合金原料)
-        recipes.add(new CrucibleRecipe(items.get(Z_Items.contagium), 0.12f, celsiusZero + 1200,
+            needs(Z_Items.steel, 1, true)));
+        // 感染原: 孢子荚×2 + 新星液体 → 感染原
+        //   温度必须低于新星液体沸点 850°C, 否则新星液体会提前汽化
+        recipes.add(new CrucibleRecipe(items.get(Z_Items.contagium), 0.12f, celsiusZero + 700,
             needs(Items.sporePod, 2, false),
             needs(Liquids.neoplasm, 1, true)));
-        // 疫病合金: 感染原 + 深暗合金 → 疫病合金 (打通终端坩埚)
+        // 疫病合金: 感染原×2 + 深暗合金×2 → 疫病合金 (终端坩埚前级)
         recipes.add(new CrucibleRecipe(items.get(Z_Items.plagueAlloy), 0.08f, celsiusZero + 1800,
             needs(Z_Items.contagium, 2, true),
             needs(Z_Items.darkAlloy, 2, true)));
-        // 铀: 钍 + 钢 → 铀 (救活铀反应堆)
-        recipes.add(new CrucibleRecipe(items.get(Z_Items.uranium), 0.05f, celsiusZero + 1800,
-            needs(Items.thorium, 1, true),
+        // 铀: 钍×2 + 钢 → 铀 (铀反应堆燃料, 保持中等成本)
+        recipes.add(new CrucibleRecipe(items.get(Z_Items.uranium), 0.05f, celsiusZero + 1900,
+            needs(Items.thorium, 2, true),
             needs(Z_Items.steel, 1, true)));
     }
 
