@@ -77,12 +77,12 @@ public class FactoryBoost {
         @Override
         public void setStats() {
             super.setStats();
-            // ★ 传动箱加速机制: 统一信息框, 让工厂面板也能直观看到加速规则
+            // ★ 传动箱加速机制: 只做定性说明, 不写具体数值
             zzw.content.util.StatUtils.addInfoBox(stats, Stat.abilities,
                 Core.bundle.get("stat.create.factoryboost"),
-                Core.bundle.format("stat.create.factoryboost.range", (int) BOOST_RANGE),
-                Core.bundle.format("stat.create.factoryboost.each", (int) (BOOST_MULTIPLIER * 100f)),
-                Core.bundle.format("stat.create.factoryboost.max", MAX_BOOST));
+                Core.bundle.get("stat.create.factoryboost.range"),
+                Core.bundle.get("stat.create.factoryboost.each"),
+                Core.bundle.get("stat.create.factoryboost.max"));
         }
 
         public BoostedGenericCrafterBuild newBuild() {

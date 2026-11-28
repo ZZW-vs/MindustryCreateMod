@@ -108,12 +108,12 @@ public class ObjPowerTurret extends PowerTurret {
             });
         }
 
-        // 光束攻击面板信息 (统一灰框样式)
+        // 光束攻击面板信息 (统一定性描述, 不写具体数值)
         zzw.content.util.StatUtils.addInfoBox(stats, Stat.abilities, "持续光束攻击",
-            "光束上限: [accent]" + maxBeams + "[] 条",
-            "光束伤害: [accent]" + (int)beamDamage + "[]",
-            "光束范围: [accent]" + (int)beamRange + "[]",
-            "攻击频率: [accent]" + String.format("%.1f", 60f / beamInterval) + "[] 次/秒");
+            "可同时锁定多个目标",
+            "持续光束造成高额伤害",
+            "覆盖中远距离",
+            "攻击频率较高");
     }
 
     public class ObjPowerTurretBuild extends PowerTurretBuild {
