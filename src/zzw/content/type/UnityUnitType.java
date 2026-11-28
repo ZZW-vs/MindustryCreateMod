@@ -22,6 +22,7 @@ import zzw.content.units.entities.DecorationUnitEntity;
 import zzw.content.units.type.decal.UnitDecorationType;
 import zzw.content.units.type.decal.UnitDecorationType.UnitDecoration;
 import zzw.content.units.types.Engine;
+import zzw.util.GlitchLabel;
 
 import static arc.Core.*;
 import static mindustry.Vars.content;
@@ -131,6 +132,10 @@ public class UnityUnitType extends UnitType{
     /** End 复活机制的独立信息面板条目 (与普通能力分开显示, 避免纯文本挤成一行) */
     public static final mindustry.world.meta.Stat endReviveStat =
         new mindustry.world.meta.Stat("endRevive", mindustry.world.meta.StatCat.function);
+
+    /** End 阵营评级面板条目 (故障风协议行 + 威胁/复活信息) */
+    public static final mindustry.world.meta.Stat endClassStat =
+        new mindustry.world.meta.Stat("endClass", mindustry.world.meta.StatCat.general);
 
     public UnityUnitType(String name){
         super(name);
@@ -452,10 +457,47 @@ public class UnityUnitType extends UnitType{
         // ★ End 复活机制: 独立成框显示次数与机制说明 (用户要求, 纯文本观感差)
         int revives = Math.min(reviveLimit, zzw.content.units.anticheat.EndCheatVars.MAX_REVIVES);
         if(revives > 0){
-            zzw.content.util.StatUtils.addInfoBox(stats, endReviveStat,
+            zzw.content.util.StatUtils.addEndInfoBox(stats, endReviveStat,
                 Core.bundle.format("end.revives", revives),
                 Core.bundle.get("end.revive.mechanic"));
         }
+
+        // ★ End 阵营专属: 终焉评级 + 故障风协议行, 让面板更霸气
+        if(antiCheatType != null){
+            addEndClassStat(revives);
+        }
+    }
+
+    /** 终焉单位评级名称 (按最大生命划分, 显示在描述头部与评级框)。 */
+    public String endRankName(){
+        if(health >= 2_000_000f) return Core.bundle.get("end.rank.apex");
+        if(health >= 1_000_000f) return Core.bundle.get("end.rank.cataclysm");
+        if(health >= 300_000f) return Core.bundle.get("end.rank.calamity");
+        return Core.bundle.get("end.rank.terminal");
+    }
+
+    @Override
+    public String displayDescription(){
+        if(antiCheatType == null || description == null) return super.displayDescription();
+        return "[#ff2b2b]" + Core.bundle.format("end.class.header", endRankName()) + "[]\n[lightgray]"
+            + super.displayDescription();
+    }
+
+    /** 追加终焉评级框: 故障风协议状态 + 威胁评级 + 复活协议。 */
+    private void addEndClassStat(int revives){
+        stats.add(endClassStat, table -> table.table(mindustry.ui.Styles.black3, b -> {
+            b.margin(8f, 12f, 8f, 12f).left();
+            b.add(new GlitchLabel(0.7f,
+                "[#ff5a5a]// 终焉协议: 在线 //[]",
+                "[#ffb347]// 目标: 存在性抹除 //[]",
+                "[#ff2b2b]// 威胁: 不可收容 //[]",
+                "[lightgray]// 信号: 稳定 //[]"
+            )).left();
+            b.row();
+            b.add("威胁评级 [scarlet]" + endRankName() + "[]    复活协议 [scarlet]"
+                    + (revives > 0 ? revives + " 次" : "无") + "[]")
+                .color(arc.graphics.Color.lightGray).left().padTop(4f);
+        }).growX().pad(4f));
     }
 
     /** 取所有武器中弹体的最大实际可达距离 (像素)。 */

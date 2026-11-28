@@ -3,6 +3,7 @@ package zzw.content.util;
 import arc.graphics.Color;
 import arc.util.Strings;
 import mindustry.graphics.Pal;
+import mindustry.gen.Tex;
 import mindustry.type.ItemStack;
 import mindustry.ui.Styles;
 import mindustry.world.blocks.production.GenericCrafter;
@@ -65,6 +66,30 @@ public class StatUtils{
                     box.add(title).color(Pal.accent);
                     if(lines.length > 0) box.row();
                 }
+                for(int i = 0; i < lines.length; i++){
+                    String line = lines[i];
+                    if(line == null || line.isEmpty()) continue;
+                    box.add(line).color(Color.lightGray).width(320f).wrap();
+                    if(i < lines.length - 1) box.row();
+                }
+            }).pad(8f).growX();
+        });
+    }
+
+    /**
+     * End 阵营专属信息框: 深黑底 + 猩红分隔线 + 红色标题, 比普通灰框更霸气。
+     */
+    public static void addEndInfoBox(Stats stats, Stat stat, String title, String... lines){
+        stats.add(stat, (StatValue)(table) -> {
+            table.table(Styles.black3, box -> {
+                box.left().defaults().left();
+                if(title != null && !title.isEmpty()){
+                    box.add(title).color(Color.valueOf("ff5a5a"));
+                    if(lines.length > 0) box.row();
+                }
+                box.image(Tex.whiteui).color(Color.valueOf("ff2b2b"))
+                    .height(1.5f).growX().padTop(4f).padBottom(4f);
+                if(lines.length > 0) box.row();
                 for(int i = 0; i < lines.length; i++){
                     String line = lines[i];
                     if(line == null || line.isEmpty()) continue;

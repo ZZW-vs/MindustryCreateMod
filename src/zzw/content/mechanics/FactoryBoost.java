@@ -1,10 +1,12 @@
 package zzw.content.mechanics;
 
+import arc.Core;
 import arc.Events;
 import arc.math.Mathf;
 import mindustry.game.EventType;
 import mindustry.gen.Building;
 import mindustry.world.blocks.production.GenericCrafter;
+import mindustry.world.meta.Stat;
 
 /**
  * 工厂加速系统 - 事件驱动 + 周期性回退扫描
@@ -70,6 +72,17 @@ public class FactoryBoost {
     public static class BoostedGenericCrafter extends GenericCrafter {
         public BoostedGenericCrafter(String name) {
             super(name);
+        }
+
+        @Override
+        public void setStats() {
+            super.setStats();
+            // ★ 传动箱加速机制: 统一信息框, 让工厂面板也能直观看到加速规则
+            zzw.content.util.StatUtils.addInfoBox(stats, Stat.abilities,
+                Core.bundle.get("stat.create.factoryboost"),
+                Core.bundle.format("stat.create.factoryboost.range", (int) BOOST_RANGE),
+                Core.bundle.format("stat.create.factoryboost.each", (int) (BOOST_MULTIPLIER * 100f)),
+                Core.bundle.format("stat.create.factoryboost.max", MAX_BOOST));
         }
 
         public BoostedGenericCrafterBuild newBuild() {

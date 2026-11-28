@@ -700,6 +700,8 @@
   - despondency 攻击范围统一 **200 格**，血量 1750 万 → **875 万**（减半）
   - End 复活次数：谜题 / chronos / 噬神者 / 消沉 **不复活**；opticaecus / 压迫者 **1 次**；ravager / 深海恐惧 **2 次**；天启 **3 次**
   - 信息面板统一美化：复活、灵魂承载、灵魂状态、温度限伤、限伤墙、持续光束、灵魂炮台等说明行统一为「灰底 + 强调色标题 + 自动换行正文」的独立信息框，不再以多行纯文本并排显示
+  - End 单位面板强化：描述头部显示红色 `END CLASS` 评级；新增终焉评级框（故障风协议状态行 + 威胁等级 + 复活协议），复活说明改为黑底猩红分隔线的专属框
+  - 工厂面板：使用传动箱加速的工厂新增统一「传动箱加速」信息框（半径 / 每箱加成 / 上限）
 - **T6/T7 单位血量按原版定位分化**（原先 T6 普遍 ~80k、T7 ~220-250k 过于整齐）：
   - T6：deviation 48k、araneidae 55k、mantodea 62k、fin 72k、cygnus 82k、sedec 86k、citadel 90k、mantle 96k、excelsus 101k、colossus 110k
   - T7：theraphosidae 150k、anomaly 155k、blue 160k、trigintaduo 170k、sagittarius 200k、aphelion 240k、empire 260k、bastion 300k
