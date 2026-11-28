@@ -35,6 +35,8 @@ public class SoulLegsUnit extends LegsUnit implements Soul{
     private int souls;
     /** 灵魂容量 (0 = 不承载灵魂) */
     private int maxSouls;
+    /** 是否已执行过死亡拆魂 (killed/destroy 双入口防重复) */
+    private boolean soulsSpawned;
 
     public static SoulLegsUnit create(){
         return new SoulLegsUnit();
@@ -60,6 +62,7 @@ public class SoulLegsUnit extends LegsUnit implements Soul{
     @Override
     public void add(){
         super.add();
+        soulsSpawned = false;
         // 核心直接召唤的单位不携带灵魂 (PU132 MonolithComp.add)
         if(spawnedByCore){
             maxSouls = 0;
@@ -84,17 +87,24 @@ public class SoulLegsUnit extends LegsUnit implements Soul{
 
     @Override
     public void killed(){
-        // 步骤 3: 死亡拆魂 (数量按阶级: T1/T2=1, T3/T4=2, T5=3, T6=4, T7=5)
-        if(Vars.net.server() || !Vars.net.active()){
-            spreadSouls(type instanceof UnityUnitType u ? u.deathSouls() : souls());
-        }
+        spawnDeathSouls();
         super.killed();
     }
 
+    /** 死亡拆魂 (killed/destroy 双入口, 用标记防止重复生成)。 */
+    private void spawnDeathSouls(){
+        if(soulsSpawned) return;
+        soulsSpawned = true;
+        // 数量按阶级: T1/T2=1, T3/T4=2, T5=3, T6=4, T7=5
+        if(Vars.net.server() || !Vars.net.active()){
+            spreadSouls(type instanceof UnityUnitType u ? u.deathSouls() : souls());
+        }
+    }
+
     @Override
-    public void draw(){
-        super.draw();
-        Soul.drawSoulBar(this);
+    public void destroy(){
+        spawnDeathSouls();
+        super.destroy();
     }
 
     @Override

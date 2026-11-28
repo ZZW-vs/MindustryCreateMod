@@ -54,26 +54,27 @@ public class MonolithSoulAI implements UnitController {
         if (timer.get(0, 12f)) contemplate();
 
         if (joinTarget != null) {
-            // 飞向容器：停在距其 0.8×range 处
-            addLength(vec
-                .set(joinTarget)
-                .add(Mathf.randomSeedRange(unit.id, 24f), Mathf.randomSeedRange(unit.id + 1, 24f))
-                .sub(unit),
-                -unit.type.range * 0.8f
-            ).limit(unit.type.speed);
-            unit.moveAt(vec);
-            unit.lookAt(unit.prefRotation());
+            // 飞向容器：靠近到射程一半时停下 (保证落在 joinValid 的射程内, 且不会因过近而反向)
+            vec.set(joinTarget).sub(unit.x, unit.y);
+            if (vec.len() > unit.type.range * 0.5f) {
+                vec.setLength(unit.type.speed);
+                unit.moveAt(vec);
+                unit.lookAt(vec.angle());
+            } else {
+                // 已进入吸收距离: 停稳并把目标交给本体推进 joinTime
+                unit.vel.scl(0.85f);
+            }
             unit.join(joinTarget);
         } else if (formTarget != null) {
             // 飞向成形分块并拾取地块
-            addLength(vec
-                .set(formTarget.centerX, formTarget.centerY)
-                .add(Mathf.randomSeedRange(unit.id, 24f), Mathf.randomSeedRange(unit.id + 1, 24f))
-                .sub(unit),
-                -unit.type.range * 0.8f
-            ).limit(unit.type.speed);
-            unit.moveAt(vec);
-            unit.lookAt(unit.prefRotation());
+            vec.set(formTarget.centerX, formTarget.centerY).sub(unit.x, unit.y);
+            if (vec.len() > unit.type.range * 0.5f) {
+                vec.setLength(unit.type.speed);
+                unit.moveAt(vec);
+                unit.lookAt(vec.angle());
+            } else {
+                unit.vel.scl(0.85f);
+            }
 
             if (timer.get(1, 5f)) {
                 Chunk in = formTarget.within(unit) ? formTarget
@@ -125,10 +126,5 @@ public class MonolithSoulAI implements UnitController {
     public <T extends Teamc & mindustry.gen.Healthc> boolean accept(T other) {
         Soul soul = Soul.toSoul(other);
         return soul != null && other.isValid() && soul.acceptSoul(1) >= 1;
-    }
-
-    /** PU132 MathU.addLength: 把向量长度加上给定值 (可为负，用于停在目标前方)。 */
-    private static Vec2 addLength(Vec2 v, float length) {
-        return v.setLength(v.len() + length);
     }
 }

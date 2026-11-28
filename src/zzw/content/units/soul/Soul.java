@@ -1,16 +1,10 @@
 package zzw.content.units.soul;
 
-import arc.graphics.Color;
-import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
 import arc.math.Mathf;
-import arc.util.Align;
 import arc.util.Tmp;
 import mindustry.game.Team;
 import mindustry.gen.BlockUnitc;
 import mindustry.gen.Unit;
-import mindustry.ui.Fonts;
-import zzw.content.graphics.UnityPal;
 import zzw.content.units.entities.MonolithSoulUnit;
 
 /**
@@ -152,33 +146,6 @@ public interface Soul {
      * (PU132 Soul.apply)。返回值为"是否已转移过操控权"。
      */
     boolean apply(MonolithSoulUnit soul, int index, boolean transferred);
-
-    /**
-     * 单位头顶的魂数量条 (与灵魂炮台/工厂面板的 {@code bar.souls} 同一套表现:
-     * 灵魂题材色进度条 + 数值标签)。
-     *
-     * <p>由 Soul 实体在 {@code draw()} 末尾调用, 只对 {@code maxSouls > 0} 的单位绘制。</p>
-     */
-    static void drawSoulBar(Unit unit) {
-        Soul soul = toSoul(unit);
-        if (soul == null || soul.maxSouls() <= 0) return;
-
-        float width = Math.max(unit.hitSize, 20f), height = 3.5f;
-        float y = unit.y + unit.hitSize * 0.5f + 6f;
-        float z = Draw.z();
-
-        Draw.z(mindustry.graphics.Layer.effect + 1f);
-        Draw.color(Color.black, 0.65f);
-        Fill.rect(unit.x, y, width, height);
-
-        Draw.color(UnityPal.monolith);
-        float fill = width * Mathf.clamp(soul.soulf());
-        Fill.rect(unit.x - width * 0.5f + fill * 0.5f, y, fill, height);
-        Draw.reset();
-
-        Fonts.outline.draw(soul.souls() + "/" + soul.maxSouls(), unit.x, y + height + 3f, Align.center);
-        Draw.z(z);
-    }
 
     /** 判断任意对象 (含控制器/BlockUnitc) 是否为灵魂持有者。 */
     static boolean isSoul(Object e) {

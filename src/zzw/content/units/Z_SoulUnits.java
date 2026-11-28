@@ -83,6 +83,9 @@ public class Z_SoulUnits{
             {
                 // PU132: defaultController = MonolithSoulAI::new
                 aiController = MonolithSoulAI::new;
+                // ★ v160 的默认 controller Func 在 AI 队伍且 rtsAi 时返回 CommandAI,
+                //   会让灵魂单位丢失 join/form 行为 (不移动、不吸建筑)。这里固定为灵魂 AI。
+                controller = u -> new MonolithSoulAI();
                 constructor = MonolithSoulUnit::create;
 
                 health = 300f;

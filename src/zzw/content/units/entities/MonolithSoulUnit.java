@@ -190,12 +190,17 @@ public class MonolithSoulUnit extends UnitEntity implements zzw.content.Factionc
 
                 LineFx.monolithSoulTransfer.at(x, y, rotation, target);
                 Time.run(LineFx.monolithSoulTransfer.lifetime, () -> {
-                    if (vessel == null || vessel.acceptSoul(1) < 1) return;
-                    // 被魂系单位吸收: 每个魂恢复 10% 最大生命, 单次最低 1000
-                    if (target instanceof mindustry.gen.Unit u && u.isValid()) {
-                        u.heal(vessel.soulHealAmount());
+                    if (vessel == null || !target.isAdded()) return;
+                    if (target instanceof mindustry.gen.Unit u) {
+                        // 魂系单位吸收: 每个魂恢复 10% 最大生命, 单次最低 1000
+                        if (u.isValid() && vessel.canJoin()) {
+                            u.heal(vessel.soulHealAmount());
+                            vessel.join();
+                        }
+                    } else {
+                        // 灵魂炮台等建筑: 只注入灵魂值, 不回血
+                        vessel.join();
                     }
-                    vessel.join();
                 });
             } else if (!corporeal && Mathf.equal(health, maxHealth)) {
                 // 收集足够地块回满血 → 实体化
