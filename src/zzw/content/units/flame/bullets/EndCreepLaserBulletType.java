@@ -217,13 +217,13 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
                 } : null);
 
                 if(dam > 0){
-                    EmpathyDamage.damageUnit(u, (damage + u.maxHealth / 390f) * dam, true, death);
+                    EmpathyDamage.damageUnit(u, (damage + u.maxHealth / 780f) * dam, true, death);
                     hitt = true;
                     if(u.isGrounded()) groundHit = true;
                 }
             }else if(h instanceof Building bl){
                 if(ground > 0){
-                    EmpathyDamage.damageBuildingRaw(bl, (damage + bl.maxHealth / 390f) * ground, true, null);
+                    EmpathyDamage.damageBuildingRaw(bl, (damage + bl.maxHealth / 780f) * ground, true, null);
                     hitt = true;
                     if((bl.health / bl.maxHealth) > 0.68f) groundHit = true;
                 }
@@ -251,7 +251,7 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
         buildings.clear();
         Groups.unit.intersect(r.x, r.y, r.width, r.height, u -> {
             if(u.team != b.team && Mathf.within(x, y, u.x, u.y, range + u.hitSize / 2f) && u.checkTarget(false, true)){
-                EmpathyDamage.damageUnit(u, 12000f * FlameUtils.DES_DAMAGE_SCALE + u.maxHealth / 100f, true, () -> {
+                EmpathyDamage.damageUnit(u, 12000f * FlameUtils.DES_DAMAGE_SCALE + u.maxHealth / 200f, true, () -> {
                     SpecialDeathEffects eff = SpecialDeathEffects.get(u.type);
                     float rot = u.angleTo(x, y) + 180f;
                     eff.deathUnit(u, x, y, rot, e -> {
@@ -285,7 +285,7 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
 
         for(Building bl : buildings){
             boolean lethal = Mathf.chance(0.3f);
-            float d = lethal ? 12000f * FlameUtils.DES_DAMAGE_SCALE + bl.maxHealth / 40f : bl.health / 1.5f;
+            float d = lethal ? 12000f * FlameUtils.DES_DAMAGE_SCALE + bl.maxHealth / 80f : bl.health / 1.5f;
             EmpathyDamage.damageBuildingRaw(bl, d, lethal, () -> {
                 SpecialDeathEffects eff = SpecialDeathEffects.get(bl.block);
 

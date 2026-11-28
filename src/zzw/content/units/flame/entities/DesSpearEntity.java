@@ -53,12 +53,23 @@ public class DesSpearEntity extends DrawEntity{
     public boolean crySound = true;
     boolean draw;
 
+    /** 可投出的武器贴图名 (投掷时随机选择一种)。 */
+    static final String[] WEAPON_TEX = {"spear", "sword-0", "sword-1", "sword-2", "sword-3", "sword-4", "halberd", "claymore"};
+
+    /** 本次投出武器使用的贴图 (创建时随机确定)。 */
+    public TextureRegion weaponRegion;
+
     static TextureRegion region(){
         return FlameUtils.atlasRegion("despondency-spear");
     }
 
+    static TextureRegion randomWeaponRegion(){
+        return FlameUtils.atlasRegion("despondency-" + WEAPON_TEX[Mathf.random(WEAPON_TEX.length - 1)]);
+    }
+
     public static DesSpearEntity create(Unit unit, float x, float y, float rotation, boolean draw){
-        TextureRegion region = region();
+        TextureRegion region = randomWeaponRegion();
+        if(region == null || !region.found()) region = region();
         float ts = Math.max(unit.hitSize / 2f, ((Math.min(unit.type.region.width, unit.type.region.height) * Draw.scl) / 2f) * 0.8f);
         float ts2 = Math.max(unit.hitSize / 2f, ((Math.min(unit.type.region.width, unit.type.region.height) * Draw.scl) / 2f)) * 1.6f;
         float scl = Math.max(Mathf.clamp(ts2 / (region.height * Draw.scl)), (ts / (region.height * Draw.scl)) / 3.5f) * (1f + ts / 70f);
@@ -66,6 +77,7 @@ public class DesSpearEntity extends DrawEntity{
         DesSpearEntity e = new DesSpearEntity();
         e.x = x;
         e.y = y;
+        e.weaponRegion = region;
         e.rotation = rotation;
         e.size = scl;
         e.targetSize = ts;
@@ -215,7 +227,7 @@ public class DesSpearEntity extends DrawEntity{
     }
 
     public void drawRaw(){
-        TextureRegion region = region();
+        TextureRegion region = weaponRegion != null ? weaponRegion : region();
         float fin = Mathf.clamp(time / 15f) * Mathf.clamp((lifetime - time) / 15f);
         Vec2 v = Tmp.v2.trns(rotation, offset * size).add(x, y);
 

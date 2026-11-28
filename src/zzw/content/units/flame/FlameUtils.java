@@ -46,7 +46,7 @@ public class FlameUtils{
      * <p>只缩放"持续削血"类伤害 (激光/轨道炮/核弹/导弹/长矛), 不缩放
      * 处决 (maxHealth + 常数) 伤害 —— 处决是机制而非数值。</p>
      */
-    public static final float DES_DAMAGE_SCALE = 0.5f;
+    public static final float DES_DAMAGE_SCALE = 0.2f;
 
     /** 本模组内容名的贴图前缀 (Mindustry 打包 mod 贴图时会加上 mod 内部名)。 */
     public static final String MOD_PREFIX = "create-";

@@ -520,72 +520,14 @@ public class EndDespondencyWeapon extends Weapon{
         unit.type.applyColor(unit);
         Draw.color(Color.white);
 
+        // ★ 用户要求: 大招不再渲染手臂 (上臂/前臂/爪/握持武器), 只保留投出的武器本体
+        //   与施法光环; 处决用的碎片化/击碎逻辑不受影响。
         if(!m.spears.isEmpty()){
-            float z = Draw.z();
             for(SpearHolder spear : m.spears){
-                float fade = spear.fade * (1f - Mathf.clamp((m.finalTime - 4f * 60f) / 12f));
-                float dz = Math.min(spear.spear.getZ(), z);
-
-                Draw.z(dz);
-                drawFinalSpears(unit, spear, fade, armRegions[0]);
                 spear.spear.drawRaw();
-                drawFinalSpears(unit, spear, fade, armRegions[1]);
-            }
-            Draw.z(z);
-        }
-        if(!m.fragHands.isEmpty()){
-            for(FragmentHands h : m.fragHands){
-                h.draw(unit);
-            }
-        }
-
-        for(DespondencyArm arm : arms){
-            if(m.times[arm.id] <= 0.001f) continue;
-            for(int i = 0; i < 2; i++){
-                arm.draw(unit, m.times[arm.id], i == 1);
             }
         }
         Draw.reset();
-    }
-
-    void drawFinalSpears(Unit unit, SpearHolder holder, float fade, TextureRegion[] set){
-        Vec2 v = Tmp.v1.trns(unit.rotation, holder.x, holder.y).add(unit.x, unit.y);
-        Vec2 end = Tmp.v2.set(holder.spear.x, holder.spear.y).add(Tmp.v4.trns(holder.spear.rotation, -50f * holder.spear.size));
-        float ang = v.angleTo(end);
-        float dst = v.dst(end);
-        float dst2 = v.dst(holder.spear.x, holder.spear.y);
-        int s = holder.flipped ? 1 : -1;
-
-        Vec2 mid = Tmp.v3.set(v.x, v.y).lerp(end.x, end.y, 0.5f).add(Tmp.v4.trns(ang + 90f * -s, 25f * Mathf.clamp(1f - (dst2 / holder.dst))));
-
-        if(dst < 8f) return;
-
-        float scl = holder.spear.size * 0.5f;
-
-        TextureRegion tr = Tmp.tr1, hand = set[2], fore = set[1], hind = set[0];
-        tr.set(hand);
-        float mu = Mathf.lerp(hand.v, hand.v2, 0.5f);
-        tr.setV(Mathf.lerp(mu, hand.v, fade));
-        tr.setV2(Mathf.lerp(mu, hand.v2, fade));
-
-        Draw.rect(tr, end.x, end.y, tr.width * Draw.scl * scl, tr.height * Draw.scl * s * scl, holder.spear.rotation);
-
-        tr.set(fore);
-        mu = Mathf.lerp(fore.v, fore.v2, 0.5f);
-        tr.setV(Mathf.lerp(mu, fore.v, fade));
-        tr.setV2(Mathf.lerp(mu, fore.v2, fade));
-
-        float dx = (end.x - mid.x) * 0.08f, dy = (end.y - mid.y) * 0.08f;
-        drawLimb(tr, mid.x - dx, mid.y - dy, end.x + dx * 0.2f, end.y + dy * 0.2f, tr.height * Draw.scl * scl);
-
-        tr.set(hind);
-        mu = Mathf.lerp(hind.v, hind.v2, 0.5f);
-        tr.setV(Mathf.lerp(mu, hind.v, fade));
-        tr.setV2(Mathf.lerp(mu, hind.v2, fade));
-
-        dx = (mid.x - v.x) * 0.15f;
-        dy = (mid.y - v.y) * 0.15f;
-        drawLimb(tr, v.x - dx, v.y - dy, mid.x + dx, mid.y + dy, tr.height * Draw.scl * scl);
     }
 
     @Override

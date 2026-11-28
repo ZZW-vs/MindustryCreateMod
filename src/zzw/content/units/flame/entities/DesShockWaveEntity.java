@@ -30,7 +30,13 @@ import zzw.content.units.flame.unit.weapons.EndDespondencyWeapon;
  * 对它们直接结算最大生命 + 1000 的处决伤害。</p>
  */
 public class DesShockWaveEntity extends DrawEntity{
-    static final float range = 2000f;
+    /** 冲击波最大半径 (用户要求: 范围缩小)。 */
+    static final float range = 650f;
+    /** 扩张耗时 (帧): 越大越慢 (用户要求: 速度变慢)。 */
+    static final float expandTime = 260f;
+    /** 对单位/建筑的伤害: 最大生命的 10% + 固定值 (用户要求: 大幅削弱)。 */
+    static final float damageFrac = 0.10f;
+    static final float flatDamage = 5000f;
 
     float time = 0f;
     Team team = Team.derelict;
@@ -49,7 +55,7 @@ public class DesShockWaveEntity extends DrawEntity{
     @Override
     public void update(){
         float lrange = time > 0 ? getRange() : 0f;
-        time += Time.delta / 120f;
+        time += Time.delta / expandTime;
         float crange = getRange();
 
         Circle c1 = new Circle();
@@ -72,7 +78,7 @@ public class DesShockWaveEntity extends DrawEntity{
                 if(data.unitTree != null){
                     FlameUtils.scanQuadTree(data.unitTree, handler, u -> {
                         if(EndDespondencyWeapon.isStray(u) && u != targeting){
-                            EmpathyDamage.damageUnit(u, u.maxHealth + 1000f, true, null);
+                            EmpathyDamage.damageUnit(u, u.maxHealth * damageFrac + flatDamage, true, null);
                         }
                     });
                 }
@@ -84,7 +90,7 @@ public class DesShockWaveEntity extends DrawEntity{
                         }
                     });
                     for(Building bl : found){
-                        EmpathyDamage.damageBuildingRaw(bl, bl.maxHealth + 1000f, true, null);
+                        EmpathyDamage.damageBuildingRaw(bl, bl.maxHealth * damageFrac + flatDamage, true, null);
                     }
                     found.clear();
                 }
