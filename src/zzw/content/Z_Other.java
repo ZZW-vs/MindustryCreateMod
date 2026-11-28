@@ -3,7 +3,6 @@ package zzw.content;
 import mindustry.content.Fx;
 import mindustry.content.Items;
 import mindustry.content.StatusEffects;
-import mindustry.entities.bullet.LightningBulletType;
 import mindustry.entities.bullet.ShrapnelBulletType;
 import mindustry.gen.Sounds;
 import mindustry.graphics.Pal;
@@ -74,8 +73,13 @@ public class Z_Other {
                     toColor = Pal.surge ; // 颜色
                     buildingDamageMultiplier = 0.2f ; // 对建筑减伤80%
                     status = StatusEffects.shocked ; // 电镀=电系: 附加麻痹效果
-                    fragBullet = new LightningBulletType(){{ damage = 22f ; length = 9 ; }} ; // 连锁闪电
-                    fragBullets = 2 ; // 每发激光命中释放 2 道闪电
+                    // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
+                    lightning = 2 ;              // 每命中一次释放 2 道
+                    lightningDamage = 22f ;      // 闪电伤害
+                    lightningLength = 6 ;        // 闪电长度(段)
+                    lightningLengthRand = 3 ;    // 长度浮动
+                    lightningCone = 16f ;        // 方向性: 沿激光方向 ±8° 展开
+                    lightningColor = Pal.surge ; // 闪电颜色
                 }},
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 97f ;
@@ -164,8 +168,13 @@ public class Z_Other {
                     toColor = Pal.surge ; // 颜色
                     buildingDamageMultiplier = 0.2f ; // 对建筑减伤80%
                     status = StatusEffects.shocked ; // 电镀=电系: 附加麻痹效果
-                    fragBullet = new LightningBulletType(){{ damage = 48f ; length = 10 ; }} ; // 连锁闪电
-                    fragBullets = 2 ; // 每发激光命中释放 2 道闪电
+                    // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
+                    lightning = 2 ;              // 每命中一次释放 2 道
+                    lightningDamage = 48f ;      // 闪电伤害
+                    lightningLength = 7 ;        // 闪电长度(段)
+                    lightningLengthRand = 3 ;    // 长度浮动
+                    lightningCone = 18f ;        // 方向性: 沿激光方向 ±9° 展开
+                    lightningColor = Pal.surge ; // 闪电颜色
                 }},
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 147f ;
@@ -254,8 +263,13 @@ public class Z_Other {
                     toColor = Pal.surge ; // 颜色
                     buildingDamageMultiplier = 0.2f ; // 对建筑减伤80%
                     status = StatusEffects.shocked ; // 电镀=电系: 附加麻痹效果
-                    fragBullet = new LightningBulletType(){{ damage = 26f ; length = 9 ; }} ; // 连锁闪电
-                    fragBullets = 2 ; // 每发激光命中释放 2 道闪电
+                    // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
+                    lightning = 2 ;              // 每命中一次释放 2 道
+                    lightningDamage = 26f ;      // 闪电伤害
+                    lightningLength = 6 ;        // 闪电长度(段)
+                    lightningLengthRand = 3 ;    // 长度浮动
+                    lightningCone = 16f ;        // 方向性: 沿激光方向 ±8° 展开
+                    lightningColor = Pal.surge ; // 闪电颜色
                 }},
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 122f ;
@@ -344,8 +358,13 @@ public class Z_Other {
                     toColor = Pal.surge ; // 颜色
                     buildingDamageMultiplier = 0.2f ; // 对建筑减伤80%
                     status = StatusEffects.shocked ; // 电镀=电系: 附加麻痹效果
-                    fragBullet = new LightningBulletType(){{ damage = 70f ; length = 11 ; }} ; // 连锁闪电
-                    fragBullets = 3 ; // 每发激光命中释放 3 道闪电
+                    // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
+                    lightning = 2 ;              // 每命中一次释放 2 道
+                    lightningDamage = 70f ;      // 闪电伤害
+                    lightningLength = 8 ;        // 闪电长度(段)
+                    lightningLengthRand = 4 ;    // 长度浮动
+                    lightningCone = 20f ;        // 方向性: 沿激光方向 ±10° 展开
+                    lightningColor = Pal.surge ; // 闪电颜色
                 }},
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 137 ;
