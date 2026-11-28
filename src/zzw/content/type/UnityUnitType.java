@@ -136,6 +136,9 @@ public class UnityUnitType extends UnitType{
     /** End 阵营评级面板条目 (故障风协议行 + 威胁/复活信息) */
     public static final mindustry.world.meta.Stat endClassStat =
         new mindustry.world.meta.Stat("endClass", mindustry.world.meta.StatCat.general);
+    /** 非 End / 非灵魂的精英单位: 派系协议面板条目。 */
+    public static final mindustry.world.meta.Stat factionClassStat =
+        new mindustry.world.meta.Stat("unitFactionClass", mindustry.world.meta.StatCat.general);
 
     public UnityUnitType(String name){
         super(name);
@@ -468,6 +471,11 @@ public class UnityUnitType extends UnitType{
         if(antiCheatType != null){
             addEndClassStat(revives);
         }
+
+        // ★ 非 End / 非灵魂的精英单位: 追加派系协议, 与终焉协议共用同一套面板语言
+        if(antiCheatType == null && maxSouls <= 0 && health >= 100_000f){
+            addFactionClassStat();
+        }
     }
 
     /** 终焉单位评级名称 (按最大生命划分, 显示在描述头部与评级框)。 */
@@ -506,6 +514,20 @@ public class UnityUnitType extends UnitType{
             b.add("威胁评级 [scarlet]" + endRankName() + "[]    复活协议 [scarlet]"
                     + (revives > 0 ? revives + " 次" : "无") + "[]")
                 .color(arc.graphics.Color.lightGray).left().padTop(4f);
+        }).growX().pad(4f));
+    }
+
+    /** 追加派系协议框: 只给派系名上色, 其余保持浅灰, 避免整面泛色。 */
+    private void addFactionClassStat(){
+        zzw.content.Faction faction = zzw.content.FactionMeta.map(this);
+        if(faction == null) return;
+
+        stats.add(factionClassStat, table -> table.table(mindustry.ui.Styles.black3, b -> {
+            b.margin(8f, 12f, 8f, 12f).left();
+            String name = faction.localizedName != null ? faction.localizedName : faction.name;
+            b.add("[gray]// " + name + " [lightgray]精英协议: 在线 //").left();
+            b.row();
+            b.add("[lightgray]// 信号: 稳定 //").left().padTop(4f);
         }).growX().pad(4f));
     }
 

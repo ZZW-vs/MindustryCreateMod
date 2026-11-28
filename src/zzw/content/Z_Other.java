@@ -76,8 +76,8 @@ public class Z_Other {
                     // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
                     lightning = 2 ;              // 每命中一次释放 2 道
                     lightningDamage = 22f ;      // 闪电伤害
-                    lightningLength = 6 ;        // 闪电长度(段)
-                    lightningLengthRand = 3 ;    // 长度浮动
+                    lightningLength = 11 ;       // 闪电长度(段)
+                    lightningLengthRand = 5 ;    // 长度浮动
                     lightningCone = 16f ;        // 方向性: 沿激光方向 ±8° 展开
                     lightningColor = Pal.surge ; // 闪电颜色
                 }},
@@ -171,8 +171,8 @@ public class Z_Other {
                     // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
                     lightning = 2 ;              // 每命中一次释放 2 道
                     lightningDamage = 48f ;      // 闪电伤害
-                    lightningLength = 7 ;        // 闪电长度(段)
-                    lightningLengthRand = 3 ;    // 长度浮动
+                    lightningLength = 13 ;       // 闪电长度(段)
+                    lightningLengthRand = 6 ;    // 长度浮动
                     lightningCone = 18f ;        // 方向性: 沿激光方向 ±9° 展开
                     lightningColor = Pal.surge ; // 闪电颜色
                 }},
@@ -266,8 +266,8 @@ public class Z_Other {
                     // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
                     lightning = 2 ;              // 每命中一次释放 2 道
                     lightningDamage = 26f ;      // 闪电伤害
-                    lightningLength = 6 ;        // 闪电长度(段)
-                    lightningLengthRand = 3 ;    // 长度浮动
+                    lightningLength = 11 ;       // 闪电长度(段)
+                    lightningLengthRand = 5 ;    // 长度浮动
                     lightningCone = 16f ;        // 方向性: 沿激光方向 ±8° 展开
                     lightningColor = Pal.surge ; // 闪电颜色
                 }},
@@ -361,8 +361,8 @@ public class Z_Other {
                     // ★ 保留突刺激光本体, 命中时沿激光方向追加真正的闪电
                     lightning = 2 ;              // 每命中一次释放 2 道
                     lightningDamage = 70f ;      // 闪电伤害
-                    lightningLength = 8 ;        // 闪电长度(段)
-                    lightningLengthRand = 4 ;    // 长度浮动
+                    lightningLength = 15 ;       // 闪电长度(段)
+                    lightningLengthRand = 7 ;    // 长度浮动
                     lightningCone = 20f ;        // 方向性: 沿激光方向 ±10° 展开
                     lightningColor = Pal.surge ; // 闪电颜色
                 }},
