@@ -451,10 +451,10 @@ public class Z_Blocks {
     // advance-constructor: 13×13 主构造器, 通过模块连接提升 tier, 减少 tier 以上单位的建造时间
     private static void createModularConstructors() {
         // advance-constructor-module: 6×6, 中等材料, 功耗120f (Block 构造器已设), 需低温液体
-        // 适配: UnityItems.xenium → Z_Items.stone, UnityItems.advanceAlloy → Z_Items.advanceAlloy
+        // 适配: 加入少量泽尼姆 (现可通过坩埚获得), 不使用原版 3000 的极端用量
         // 适配: consumes.liquid(...) → consumeLiquid(...), consumes.power(...) 已在 Block 构造器中用 consumePower(120f)
         advanceConstructorModule = new ModularConstructorPart("advance-constructor-module") {{
-            requirements(Category.units, ItemStack.with(Z_Items.stone, 300, Items.silicon, 200, Items.graphite, 300, Items.thorium, 400, Items.phaseFabric, 50, Items.surgeAlloy, 100, Z_Items.advanceAlloy, 300));
+            requirements(Category.units, ItemStack.with(Z_Items.stone, 300, Items.silicon, 200, Items.graphite, 300, Items.thorium, 400, Items.phaseFabric, 50, Items.surgeAlloy, 100, Z_Items.xenium, 10, Z_Items.advanceAlloy, 300));
             size = 6;
             liquidCapacity = 20f;
             consumeLiquid(Liquids.cryofluid, 0.7f);
@@ -463,14 +463,17 @@ public class Z_Blocks {
         }};
 
         // advance-constructor: 13×13, 大量材料, 功耗13f
-        // 配方调整: T0=scepter(30min), T1=reign(40min), T2=devourer(50min)
-        // 适配: UnityItems.xenium → Z_Items.stone, UnityItems.advanceAlloy → Z_Items.advanceAlloy
-        // 适配: UnityUnitTypes.mantle → Z_Units.devourer (虫子单位作为终极单位)
+        // ★ 配方优化:
+        //   - 建造需求加入少量泽尼姆 (50), 不再用石头完全替代, 也不使用原版 3000 的极端用量
+        //   - 生产计划改为 2 / 3 / 5 / 15 分钟阶梯, 与单位强度对应
+        //   - 4 级单位材料从 3 万级下调到 1 万级
         // 适配: consumes.power(13f) → consumePower(13f)
         advanceConstructor = new ModularConstructor("advance-constructor") {{
-            requirements(Category.units, ItemStack.with(Z_Items.stone, 3000, Items.silicon, 5000, Items.graphite, 2000, Items.thorium, 3000, Items.phaseFabric, 800, Items.surgeAlloy, 700, Z_Items.advanceAlloy, 1500));
+            requirements(Category.units, ItemStack.with(Z_Items.stone, 2000, Items.silicon, 4000, Items.graphite, 1500, Items.thorium, 2500, Items.phaseFabric, 600, Items.surgeAlloy, 600, Z_Items.xenium, 50, Z_Items.advanceAlloy, 800));
             size = 13;
-            efficiencyPerTier = 10f * 60f;
+            // ★ 配方优化: 每级模块加速 1 分钟, 最低 2 分钟建成
+            efficiencyPerTier = 60f;
+            maxEfficiency = 120f;
             moduleBlock = advanceConstructorModule;
 
             plans.addAll(
@@ -491,29 +494,27 @@ public class Z_Blocks {
                     ItemStack.with(Items.copper, 180, Items.lead, 80, Items.silicon, 240, Items.metaglass, 60, Items.graphite, 80)),
 
 
-                // 2级: 5分钟建造时间 (★ 项目 T3 单位保留在此级; 新增 Scar 系列 T1 hovos)
-                new ModularConstructorPlan(Z_Units.anthophila, 300f, 1,
+                // 2级: 3分钟建造时间 (项目 T1/T2 单位: 直升机/EMP/巨石/Scar/虫族)
+                new ModularConstructorPlan(Z_Units.anthophila, 180f, 1,
                     ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 200, Items.titanium, 50, Items.metaglass, 40, Items.graphite, 80)),
                 
-                new ModularConstructorPlan(Z_Units.emission, 300f, 1,
+                new ModularConstructorPlan(Z_Units.emission, 180f, 1,
                     ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 200, Items.titanium, 50, Items.metaglass, 40, Items.graphite, 80)),
                 
-                new ModularConstructorPlan(Z_MonolithUnits.pilaster, 300f, 1,
+                new ModularConstructorPlan(Z_MonolithUnits.pilaster, 180f, 1,
                     ItemStack.with(Items.copper, 100, Items.silicon, 280, Items.titanium, 200, Items.metaglass, 80, Items.graphite, 120)),
 
-                new ModularConstructorPlan(Z_ScarUnits.hovos, 300f, 1,
+                new ModularConstructorPlan(Z_ScarUnits.hovos, 180f, 1,
                     ItemStack.with(Items.copper, 100, Items.lead, 80, Items.silicon, 120, Items.graphite, 60, Items.titanium, 40)),
 
-                new ModularConstructorPlan(Z_Units.arcnelidia, 300f, 1,
+                new ModularConstructorPlan(Z_Units.arcnelidia, 180f, 1,
                     ItemStack.with(Items.copper, 180, Items.lead, 120, Items.silicon, 100, Items.surgeAlloy, 20, Items.titanium, 40)),
 
-                // 3级: 8分钟建造时间 (★ arcnelidia / toxobyte 移入此级)
-
-
-                new ModularConstructorPlan(Z_Units.toxoswarmer, 480f, 2,
+                // 3级: 5分钟建造时间 (项目 T2/T3 虫族单位, 铀作为中期门槛)
+                new ModularConstructorPlan(Z_Units.toxoswarmer, 300f, 2,
                     ItemStack.with(Items.copper, 350, Items.silicon, 500, Items.metaglass, 110, Z_Items.uranium, 80, Items.plastanium, 80, Items.phaseFabric, 20, Items.thorium, 120)),
                 
-                new ModularConstructorPlan(Z_Units.catenapede, 480f, 2,
+                new ModularConstructorPlan(Z_Units.catenapede, 300f, 2,
                     ItemStack.with(Items.copper, 400, Items.silicon, 300, Items.metaglass, 50, Z_Items.uranium, 60, Items.plastanium, 50, Items.phaseFabric, 20, Items.thorium, 100)),
 
                 new ModularConstructorPlan(Z_Units.exowalker, 300f, 2,
@@ -525,13 +526,13 @@ public class Z_Blocks {
 
                 // 4级: 15分钟建造时间
                 new ModularConstructorPlan(Z_Units.opticaecus, 900f, 3,
-                    ItemStack.with(Items.copper, 7000, Items.lead, 6400, Items.silicon, 5900, Items.metaglass, 2600, Items.plastanium, 2000, Items.surgeAlloy, 2000, Items.phaseFabric, 2000, Items.graphite, 2800, Items.thorium, 4900)),
+                    ItemStack.with(Items.copper, 2500, Items.lead, 1800, Items.silicon, 3500, Items.metaglass, 900, Items.plastanium, 900, Items.surgeAlloy, 700, Items.phaseFabric, 500, Items.graphite, 1200, Items.thorium, 1500, Z_Items.uranium, 250)),
 
                 new ModularConstructorPlan(Z_Units.chronos, 900f, 3,
-                    ItemStack.with(Items.copper, 5600, Items.lead, 5000, Items.silicon, 4800, Items.metaglass, 1800, Items.plastanium, 1100, Items.surgeAlloy, 1400, Items.phaseFabric, 1200, Items.graphite, 2100, Items.thorium, 4000)),
+                    ItemStack.with(Items.copper, 2200, Items.lead, 2000, Items.silicon, 3200, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400, Z_Items.uranium, 200)),
                 
                 new ModularConstructorPlan(Z_Units.enigma, 900f, 3,
-                    ItemStack.with(Items.copper, 4000, Items.lead, 4500, Items.silicon, 3200, Items.metaglass, 1000, Items.plastanium, 800, Items.surgeAlloy, 500, Items.phaseFabric, 500, Items.graphite, 1000, Items.thorium, 3200))
+                    ItemStack.with(Items.copper, 1800, Items.lead, 1800, Items.silicon, 2600, Items.metaglass, 600, Items.plastanium, 600, Items.surgeAlloy, 400, Items.phaseFabric, 350, Items.graphite, 800, Items.thorium, 1000, Z_Items.uranium, 150))
             );
 
             consumePower(13f);
