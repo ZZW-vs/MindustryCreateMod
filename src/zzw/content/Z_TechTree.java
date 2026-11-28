@@ -21,9 +21,12 @@ import zzw.content.blocks.Z_SoulTurrets;
 import zzw.content.blocks.Z_Turrets;
 import zzw.content.optics.Z_Optics;
 import zzw.content.units.Z_MonolithUnits;
+import zzw.content.units.Z_KoruhUnits;
+import zzw.content.units.Z_ScarUnits;
 import zzw.content.units.Z_Units;
 import zzw.content.Z_Other;
 import zzw.content.blocks.distribution.Z_Distribution;
+import zzw.content.mechanics.Z_Mechanics;
 import zzw.content.mechanics.torque.Z_Torque;
 
 import static mindustry.content.TechTree.nodeProduce;
@@ -140,6 +143,35 @@ public class Z_TechTree{
 
                 node(Z_AdvTurrets.lifeStealer, () -> {
                     node(Z_AdvTurrets.absorberAura);
+                });
+            });
+
+            // ★ advance 派系补挂: 温度系 / 电弧系 / 蓝蚀系 / 终极炮台
+            node(Z_Turrets.celsius, () -> {
+                node(Z_Turrets.kelvin, () -> {
+                    node(Z_Turrets.fahrenheit);
+                });
+            });
+
+            node(Z_Turrets.caster, () -> {
+                node(Z_Turrets.storm);
+            });
+
+            node(Z_Turrets.singularity);
+
+            node(Z_Turrets.eclipse, () -> {
+                node(Z_Turrets.xenoCorruptor);
+            });
+
+            node(Z_Turrets.orbTurret);
+
+            node(Z_AdvTurrets.tenmeikiri, () -> {
+                node(Z_AdvTurrets.endGame, () -> {
+                    node(Z_AdvTurrets.longinus);
+                });
+
+                node(Z_AdvTurrets.cube, () -> {
+                    node(Z_AdvTurrets.wavefront);
                 });
             });
         });
@@ -267,11 +299,20 @@ public class Z_TechTree{
             node(Z_Turrets.absorber, Seq.with(new Research(Z_Factory.sparkAlloyForge)));
         });
 
-        // ★ dark 派系前三炮台挂原版 spectre (幽灵) 之后 (用户指定)
+        // ★ dark 派系炮台挂原版 spectre (幽灵) 之后 (用户指定)
         attach(Blocks.spectre, () -> {
             node(Z_Turrets.apparition, () -> {
                 node(Z_Turrets.ghost, () -> {
                     node(Z_Turrets.banshee);
+                });
+            });
+
+            // ★ dark 派系重型激光链: 余波 → 灾变 → 灾祸 → 终结
+            node(Z_Turrets.fallout, () -> {
+                node(Z_Turrets.catastrophe, () -> {
+                    node(Z_Turrets.calamity, () -> {
+                        node(Z_Turrets.extinction);
+                    });
                 });
             });
         });
@@ -337,6 +378,21 @@ public class Z_TechTree{
             });
         });
 
+        // ★ Koruh 系列机械单位: 挂原版地面工厂之后 (每个单位由其专属机坪生产)
+        attach(Blocks.groundFactory, () -> {
+            node(Z_Blocks.bufferPad, () -> {
+                node(Z_KoruhUnits.buffer);
+            });
+
+            node(Z_Blocks.cachePad, () -> {
+                node(Z_KoruhUnits.cache);
+            });
+
+            node(Z_Blocks.omegaPad, () -> {
+                node(Z_KoruhUnits.omega);
+            });
+        });
+
         // ★ 原版扩展 T6/T7 单位: 挂到对应原版 T5 单位之后 (用户指定)
         //   升级链与 recursive-reconstructor 的 upgrades/otherUpgrades 完全一致
         attach(UnitTypes.reign, () -> {
@@ -375,17 +431,39 @@ public class Z_TechTree{
             });
         });
 
-        // ★ 递归重构器 (T6/T7 合用) 挂原版 T5 重构器之后 (用户指定)
+        // ★ 递归重构器 (T6/T7 合用) + 模块化构造器 (PU 高级单位) 挂原版 T5 重构器之后
         attach(Blocks.tetrativeReconstructor, () -> {
             node(Z_Blocks.recursiveReconstructor);
+
+            // 模块化构造器: 通过模块提升等级, 生产 PU132 高级单位
+            node(Z_Blocks.advanceConstructor, () -> {
+                node(Z_Blocks.advanceConstructorModule);
+
+                node(Z_Units.arcnelidia);
+                node(Z_Units.toxobyte);
+                node(Z_Units.catenapede);
+                node(Z_Units.toxoswarmer);
+                node(Z_Units.exowalker);
+                node(Z_Units.opticaecus);
+                node(Z_Units.chronos);
+                node(Z_Units.enigma);
+                node(Z_ScarUnits.hovos);
+            });
+
+            // 大地核心: 召唤世界单位 terra
+            node(Z_Blocks.terraCore);
         });
 
         //endregion
         //region items
 
-        // ★ 铜板: 铜板厂产出, 挂在原版铜之后
+        // ★ 铜板 / 铁锭 → 铁板: 铜板厂、铁板厂产出
         attach(Items.copper, () -> {
             nodeProduce(Z_Items.Copper_Sheet);
+
+            nodeProduce(Z_Items.Iron, () -> {
+                nodeProduce(Z_Items.Iron_Sheet);
+            });
         });
 
         attach(Items.lead, () -> {
@@ -398,6 +476,11 @@ public class Z_TechTree{
 
             // ★ 幽金: 矿脉产出, 与镍并列挂在铅之后
             nodeProduce(Z_Items.umbrium);
+
+            // ★ 金锭 → 金板: 金板厂产出
+            nodeProduce(Z_Items.Gold, () -> {
+                nodeProduce(Z_Items.Gold_Sheet);
+            });
         });
 
         attach(Items.graphite, () -> {
@@ -408,14 +491,14 @@ public class Z_TechTree{
                 nodeProduce(Z_Items.denseAlloy, () -> {
                     nodeProduce(Z_Items.steel, () -> {
                         // ★ 铀物品节点 (PU132 原版此处被注释掉, 导致铀没有物品节点; 用户要求补上)
-                        //   铀目前没有矿石/配方产出途径, 保持 alwaysUnlocked 以免产出目标卡死研究;
-                        //   物品节点照常挂在钢之后, 便于在树中查看与后续补产出途径。
+                        //   铀已通过坩埚配方 (钍 + 钢) 获得产出; 保留 alwaysUnlocked 兼容旧存档并避免研究卡死
                         Z_Items.uranium.alwaysUnlocked = true;
                         nodeProduce(Z_Items.uranium);
                         nodeProduce(Z_Liquids.lava, () -> {
                             nodeProduce(Z_Items.dirium, () -> {
-                                // End 派系物品挂物品链最深处: 迪里姆 → 先进合金 → 轻质合金 → 流明合金
+                                // End 派系物品挂物品链最深处: 迪里姆 → 先进合金 (→ 泽尼姆) → 轻质合金 → 流明合金
                                 nodeProduce(Z_Items.advanceAlloy, () -> {
+                                    nodeProduce(Z_Items.xenium);
                                     nodeProduce(Z_Items.lightAlloy, () -> {
                                         nodeProduce(Z_Items.luminum);
                                     });
@@ -435,9 +518,18 @@ public class Z_TechTree{
             });
         });
 
-        // ★ 感染原挂原版孢子荚 (同源生物材料) 之后 (用户指定 2026-10-18)
+        // ★ 终末链: 感染原 → 疫病合金 → 终末物质 → 终末合金 → 终末碎片
+        //   (终末碎片为终焉锻造厂副产物, 与终末合金同时产出)
         attach(Items.sporePod, () -> {
-            nodeProduce(Z_Items.contagium);
+            nodeProduce(Z_Items.contagium, () -> {
+                nodeProduce(Z_Items.plagueAlloy, () -> {
+                    nodeProduce(Z_Items.terminum, () -> {
+                        nodeProduce(Z_Items.terminaAlloy, () -> {
+                            nodeProduce(Z_Items.terminationFragment);
+                        });
+                    });
+                });
+            });
         });
 
         attach(Items.surgeAlloy, () -> {
@@ -486,6 +578,13 @@ public class Z_TechTree{
             });
             node(Z_Torque.flywheel, () -> {
                 node(Z_Torque.steamPiston);
+            });
+
+            // ★ 机械传动方块: 应力源 → 传动箱 → 齿轮
+            node(Z_Mechanics.stressSource, () -> {
+                node(Z_Mechanics.transmissionBox, () -> {
+                    node(Z_Mechanics.cogwheel);
+                });
             });
 
             // 传动

@@ -554,11 +554,13 @@ public class Z_Factory {
             final int effectTimer = timers++;
 
             {
-                requirements(Category.crafting, ItemStack.with(Items.silicon, 2300, Items.phaseFabric, 650, Items.surgeAlloy, 1350, Z_Items.plagueAlloy, 510, Z_Items.darkAlloy, 510, Z_Items.lightAlloy, 510, Z_Items.advanceAlloy, 510, Z_Items.monolithAlloy, 510, Z_Items.sparkAlloy, 510, Z_Items.superAlloy, 510, Z_Items.terminationFragment, 230));
+                requirements(Category.crafting, ItemStack.with(Items.silicon, 2300, Items.phaseFabric, 650, Items.surgeAlloy, 1350, Z_Items.plagueAlloy, 510, Z_Items.darkAlloy, 510, Z_Items.lightAlloy, 510, Z_Items.advanceAlloy, 510, Z_Items.monolithAlloy, 510, Z_Items.sparkAlloy, 510, Z_Items.superAlloy, 510));
                 size = 8;
                 craftTime = 410f;
                 ambientSoundVolume = 0.6f;
-                outputItem = new ItemStack(Z_Items.terminaAlloy, 2);
+                // ★ 终末碎片改为副产物: 终末合金 + 终末碎片同时产出, 打通终末链
+                //   (同时移出建造需求, 避免研究费被不可获得的碎片卡死)
+                outputItems = ItemStack.with(Z_Items.terminaAlloy, 2, Z_Items.terminationFragment, 1);
 
                 consumePower(86.7f);
                 consume(new ConsumeItems(ItemStack.with(Z_Items.terminum, 3, Z_Items.darkAlloy, 5, Z_Items.lightAlloy, 5)));
