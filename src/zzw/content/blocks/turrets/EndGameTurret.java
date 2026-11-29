@@ -1764,21 +1764,36 @@ public class EndGameTurret extends PowerTurret {
                 if(container instanceof java.util.Map){
                     java.util.Map.Entry<?, ?>[] entries = ((java.util.Map<?, ?>)container).entrySet().toArray(new java.util.Map.Entry[0]);
                     for(java.util.Map.Entry<?, ?> e : entries){
-                        if((zeroAll || keyMatches(e.getKey(), u) || holderUnit(e.getKey()) == u)
-                            && e.getValue() instanceof Number){
-                            ((java.util.Map)container).put(e.getKey(), 0f);
+                        if(zeroAll || keyMatches(e.getKey(), u) || holderUnit(e.getKey()) == u){
+                            if(e.getValue() instanceof Number){
+                                // 数值台账写成 0, 不删条目 —— 删掉往往会被对方当成"满血"重建
+                                try{
+                                    ((java.util.Map)container).put(e.getKey(), 0f);
+                                }catch(Throwable ignored){
+                                }
+                            }else{
+                                // 对象台账 (监视表 / 快照 / 复活队列) 直接摘除
+                                ((java.util.Map)container).remove(e.getKey());
+                            }
                             changed = true;
                         }
                     }
                 }else if(container instanceof arc.struct.ObjectMap){
                     arc.struct.ObjectMap map = (arc.struct.ObjectMap)container;
+                    java.util.ArrayList<Object> removeKeys = new java.util.ArrayList<>();
                     for(Object o : map){
                         arc.struct.ObjectMap.Entry entry = (arc.struct.ObjectMap.Entry)o;
-                        if((zeroAll || keyMatches(entry.key, u) || holderUnit(entry.key) == u)
-                            && entry.value instanceof Number){
-                            entry.value = 0f;
+                        if(zeroAll || keyMatches(entry.key, u) || holderUnit(entry.key) == u){
+                            if(entry.value instanceof Number){
+                                entry.value = 0f;
+                            }else{
+                                removeKeys.add(entry.key);
+                            }
                             changed = true;
                         }
+                    }
+                    for(Object k : removeKeys){
+                        map.remove(k);
                     }
                 }else if(container instanceof arc.struct.ObjectFloatMap){
                     arc.struct.ObjectFloatMap map = (arc.struct.ObjectFloatMap)container;
@@ -1800,8 +1815,12 @@ public class EndGameTurret extends PowerTurret {
                 }else if(container instanceof arc.struct.IntMap){
                     arc.struct.IntMap map = (arc.struct.IntMap)container;
                     if(map.containsKey(u.id)){
-                        if(zeroAll) map.put(u.id, 0f);
-                        else map.remove(u.id);
+                        Object v = map.get(u.id);
+                        if(v instanceof Number){
+                            map.put(u.id, 0f);
+                        }else{
+                            map.remove(u.id);
+                        }
                         changed = true;
                     }
                 }else if(container instanceof arc.struct.IntFloatMap){
@@ -1813,15 +1832,18 @@ public class EndGameTurret extends PowerTurret {
                 }else if(container instanceof arc.struct.IntIntMap){
                     arc.struct.IntIntMap map = (arc.struct.IntIntMap)container;
                     if(map.containsKey(u.id)){
-                        if(zeroAll) map.put(u.id, 0);
-                        else map.remove(u.id);
+                        map.put(u.id, 0);
                         changed = true;
                     }
                 }else if(container instanceof arc.struct.LongMap){
                     arc.struct.LongMap map = (arc.struct.LongMap)container;
                     if(map.containsKey(u.id)){
-                        if(zeroAll) map.put(u.id, 0f);
-                        else map.remove(u.id);
+                        Object v = map.get(u.id);
+                        if(v instanceof Number){
+                            map.put(u.id, 0f);
+                        }else{
+                            map.remove(u.id);
+                        }
                         changed = true;
                     }
                 }else if(container instanceof arc.struct.IntSet){
@@ -1885,12 +1907,21 @@ public class EndGameTurret extends PowerTurret {
         private static volatile Seq<Class<?>> modLedgerCache;
 
         /**
-         * ★ 最末兜底: 扫描全部模组类的静态台账。
+         * ★ 最末兜底: 扫描全部模组类的台账 (静态字段 + 管理器实例字段)。
          *
-         * <p>有些实现不把血量放在单位身上, 而是放在模组自己的管理器类的静态表里,
-         * 表名/类名可以任意改。这里枚举全部模组 jar 内的类, 只读取它们<b>自身声明</b>的
-         * 静态非基本类型字段, 把以本单位 (实例 / id / holder) 为键的条目清零或摘除。
-         * 不涉及任何模组名、类名或字段名。</p>
+         * <p>有些实现不把血量放在单位身上, 而是放在模组自己的管理器里:
+         * 可以是静态表, 也可以直接挂在模组主类/单例的<b>实例字段</b>上
+         * (例如"单位 id → 隐藏血量"的哈希表)。表名/类名可以任意改。</p>
+         *
+         * <p>这里做两件事, 都不涉及任何模组名、类名或字段名:</p>
+         * <ol>
+         *   <li>遍历每个模组主类实例, 逐层扫描它持有的模组对象, 找到以本单位
+         *       (实例 / id / holder) 为键的容器条目并处理;</li>
+         *   <li>枚举全部模组 jar 内的类, 读取它们<b>自身声明</b>的静态非基本类型字段,
+         *       容器直接清, 指向模组对象的静态引用继续深入一层。</li>
+         * </ol>
+         *
+         * <p>数值条目写成 0 而不是删除 —— 删掉常被对方当成"满血"重建。</p>
          *
          * <p>开销很大, 只在第三层 (前面的击杀链全部失效) 时调用。</p>
          *
@@ -1900,6 +1931,17 @@ public class EndGameTurret extends PowerTurret {
             if(u == null) return false;
 
             boolean changed = false;
+
+            // 1) 模组主类实例 (大量管理器把台账挂在主类对象上, 不是静态字段)
+            try{
+                for(mindustry.mod.Mods.LoadedMod mod : Vars.mods.list()){
+                    if(mod == null || mod.main == null) continue;
+                    changed |= wipeManagerState(mod.main, u, 0, new java.util.IdentityHashMap<>());
+                }
+            }catch(Throwable ignored){
+            }
+
+            // 2) 全部模组类自身声明的静态字段
             Seq<Class<?>> classes = modLedgerClasses();
             for(int i = 0; i < classes.size; i++){
                 Class<?> c = classes.get(i);
@@ -1917,7 +1959,73 @@ public class EndGameTurret extends PowerTurret {
                             continue;
                         }
                         if(value == null || value.getClass().isArray()) continue;
-                        if(zeroUnitEntries(value, u, false)) changed = true;
+
+                        if(zeroUnitEntries(value, u, false)){
+                            changed = true;
+                        }else{
+                            changed |= wipeManagerState(value, u, 1, new java.util.IdentityHashMap<>());
+                        }
+                    }
+                }catch(Throwable ignored){
+                }
+            }
+            return changed;
+        }
+
+        /**
+         * 深入一个模组对象 (主类 / 管理器 / 单例), 清掉以目标单位为键的台账条目。
+         *
+         * <p>只处理模组自定义类, 不碰引擎/框架对象; 递归深度上限 2, 对象上限 64。
+         * 数值条目写成 0, 对象条目 (监视表 / 快照 / 复活队列) 直接摘除。</p>
+         */
+        protected boolean wipeManagerState(Object holder, Unit u, int depth,
+                                           java.util.IdentityHashMap<Object, Boolean> visited){
+            if(holder == null || depth > 2 || visited.size() > 64
+                || visited.put(holder, Boolean.TRUE) != null) return false;
+
+            String cn = holder.getClass().getName();
+            if(cn.startsWith("mindustry.") || cn.startsWith("arc.") || cn.startsWith("java.")
+                || cn.startsWith("javax.") || cn.startsWith("sun.") || cn.startsWith("jdk.")) return false;
+
+            boolean changed = false;
+            for(Field f : allFields(holder.getClass())){
+                try{
+                    if(f.isSynthetic()) continue;
+                    if(java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+
+                    Class<?> decl = f.getDeclaringClass();
+                    String declName = decl.getName();
+                    if(declName.startsWith("mindustry.") || declName.startsWith("arc.")
+                        || declName.startsWith("java.") || declName.startsWith("javax.")
+                        || declName.startsWith("sun.") || declName.startsWith("jdk.")) continue;
+
+                    Object value = f.get(holder);
+                    if(value == null) continue;
+
+                    String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+                    boolean healthish = healthName.matcher(n).matches() && !n.contains("max");
+
+                    if(zeroUnitEntries(value, u, healthish)){
+                        changed = true;
+                        continue;
+                    }
+
+                    if(value.getClass().isArray()){
+                        if(!value.getClass().getComponentType().isPrimitive()
+                            && zeroArray(value, u, false)){
+                            changed = true;
+                        }
+                        continue;
+                    }
+
+                    // 只是普通模组对象就继续深入 (引擎对象 / 单位本身不递归)
+                    if(depth < 2
+                        && !(value instanceof Unit)
+                        && !(value instanceof mindustry.type.UnitType)
+                        && !(value instanceof Block)
+                        && !(value instanceof BulletType)
+                        && !(value instanceof arc.graphics.Color)){
+                        changed |= wipeManagerState(value, u, depth + 1, visited);
                     }
                 }catch(Throwable ignored){
                 }
