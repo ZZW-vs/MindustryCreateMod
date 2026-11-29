@@ -1005,9 +1005,11 @@ public class EndGameTurret extends PowerTurret {
 
             if(t instanceof Healthc) ((Healthc)t).damage(dmg);
 
-            // ★ 强化秒杀: 只要还活着也一并湮灭 (原版仅在致死时湮灭)
+            // ★ 强化秒杀: 只要还活着也一并湮灭 (原版仅在致死时湮灭)。
+            //   这里不再要求 isValid() —— 被外部逻辑摘出实体组却仍在更新的幽灵单位
+            //   同样要被处理, 否则会一直以"打不死"的形态留在场上。
             if(!Vars.net.client()){
-                if(t instanceof Unit u && u.isValid() && !u.dead()){
+                if(t instanceof Unit u && !u.dead()){
                     SpecialFx.endgameVapourize.at(u.x, u.y, angleTo(u), new Object[]{this, u});
                     annihilateUnit(u);
                 }else if(t instanceof Building b && b.isValid()){
@@ -1281,7 +1283,7 @@ public class EndGameTurret extends PowerTurret {
         }
 
         /**
-         * ★ 湮灭单位 —— 50 层兜底阶梯, 保证任何写法都能被真正消灭。
+         * ★ 湮灭单位 —— 多层兜底阶梯, 保证任何写法都能被真正消灭。
          *
          * <p>阶梯按"代价从低到高"排列, 每执行一层就检查一次单位是否已经消失;
          * 一旦消失立即返回, 因此普通单位只走最前面几层, 不会掉帧。只有前一层
@@ -1289,18 +1291,19 @@ public class EndGameTurret extends PowerTurret {
          *
          * <p>层级概要:</p>
          * <ul>
-         *   <li><b>L01–L09 高频廉价层</b>: 停控制器/武器/速度、血量/护盾/护甲/状态清零、
-         *       引擎击杀链 —— 覆盖原版与绝大多数模组单位;</li>
-         *   <li><b>L10–L17 反射状态层</b>: 死亡标记、类继承链隐藏血量清理、防秒杀字段、
-         *       过量伤害、外部血量容器、复活封印 —— 覆盖隐藏血量/死亡拒绝/快照复活;</li>
-         *   <li><b>L18–L23 静态台账层</b>: 单位类、单位类型类、外部类、全部内容类、控制器类的
+         *   <li><b>L01–L10 高频廉价层</b>: 停控制器/武器/速度、护盾/护甲/状态清零、
+         *       <b>浓缩直击</b>、引擎击杀链 —— 覆盖原版与绝大多数模组单位;</li>
+         *   <li><b>L11–L20 状态穿透层</b>: 类继承链隐藏血量清理、防秒杀字段、过量伤害、
+         *       外部血量容器、复活封印、模组自带的强制移除钩子、死亡标记 ——
+         *       覆盖隐藏血量/死亡拒绝/快照复活/幽灵单位;</li>
+         *   <li><b>L21–L26 静态台账层</b>: 单位类、单位类型类、外部类、全部内容类、控制器类的
          *       静态映射表按单位 id 清零 —— 覆盖把血量存在全局静态表里的写法;</li>
-         *   <li><b>L24–L33 实体组层</b>: 硬摘除、逐个实体组移除、强制清理组内数组/索引、
+         *   <li><b>L27–L36 实体组层</b>: 硬摘除、逐个实体组移除、强制清理组内数组/索引、
          *       清除单位遗留子弹、全组扫描 —— 覆盖"remove 被重写但不真正移除"的写法;</li>
-         *   <li><b>L34–L36 复查层</b>: 再扫一次父类静态状态、类型外部类与全组;</li>
-         *   <li><b>L37–L46 延迟兜底层</b>: 在 0/1/2/4/8/16/32/60/120/300 tick 各复查一次,
+         *   <li><b>L37–L39 复查层</b>: 再扫一次父类静态状态、类型外部类与全组;</li>
+         *   <li><b>L40–L49 延迟兜底层</b>: 在 0/1/2/4/8/16/32/60/120/300 tick 各复查一次,
          *       覆盖"死亡后下一帧又被加回来"的写法;</li>
-         *   <li><b>L47–L50 收尾层</b>: 短期黑名单、再次强制摘除、最终硬移除。</li>
+         *   <li><b>L50–L53 收尾层</b>: 短期黑名单、再次强制摘除、最终硬移除。</li>
          * </ul>
          *
          * <p>全程不包含任何模组名或单位名。</p>
@@ -1323,7 +1326,7 @@ public class EndGameTurret extends PowerTurret {
                 }
             }
 
-            // 50 层仍未消失: 最终再硬移除一次
+            // 整条阶梯仍未消失: 最终再硬移除一次
             finalizeKill(u);
         }
 
@@ -1333,74 +1336,77 @@ public class EndGameTurret extends PowerTurret {
             void run(EndGameTurretBuild build, Unit unit);
         }
 
-        /** 50 层兜底阶梯。前面的层便宜, 后面的层只在前面失败时才执行。 */
+        /** 兜底阶梯。前面的层便宜, 后面的层只在前面失败时才执行。 */
         protected static final Seq<KillLayer> killLayers = new Seq<>();
 
         static{
-            // ===== L01–L09: 高频廉价层 =====
-            killLayers.add((b, u) -> b.stopController(u));                                  // L01 停 AI 控制器
-            killLayers.add((b, u) -> b.clearMounts(u));                                     // L02 清空所有武器状态
-            killLayers.add((b, u) -> b.stopMotion(u));                                      // L03 速度归零
+            // ===== L01–L10: 高频廉价层 =====
+            killLayers.add(EndGameTurretBuild::stopController);                                  // L01 停 AI 控制器
+            killLayers.add(EndGameTurretBuild::clearMounts);                                     // L02 清空所有武器状态
+            killLayers.add(EndGameTurretBuild::stopMotion);                                      // L03 速度归零
             killLayers.add((b, u) -> u.health = 0f);                                        // L04 血量归零
             killLayers.add((b, u) -> u.shield = 0f);                                        // L05 护盾归零
             killLayers.add((b, u) -> u.armor = 0f);                                         // L06 护甲归零
             killLayers.add((b, u) -> u.clearStatuses());                                    // L07 清空状态效果
             killLayers.add((b, u) -> u.armorOverride = 0f);                                 // L08 护甲覆盖归零
-            killLayers.add((b, u) -> b.killDirect(u));                                      // L09 引擎击杀链
+            killLayers.add(EndGameTurretBuild::concentratedStrike);                              // L09 浓缩直击
+            killLayers.add(EndGameTurretBuild::killDirect);                                      // L10 引擎击杀链
 
-            // ===== L10–L17: 死亡标记 + 反射状态层 =====
-            killLayers.add((b, u) -> u.dead = true);                                        // L10 死亡标记
-            killLayers.add((b, u) -> b.wipeHiddenState(u));                                 // L11 清隐藏血量/映射/计数器
-            killLayers.add((b, u) -> b.clearProtectionFields(u));                           // L12 清防秒杀字段
-            killLayers.add((b, u) -> b.applyOverkillDamage(u));                             // L13 注入过量伤害
-            killLayers.add((b, u) -> b.purgeExternalHealthPools(u));                        // L14 清外部血量容器
-            killLayers.add((b, u) -> b.killDirect(u));                                      // L15 再走一次击杀链
-            killLayers.add((b, u) -> zzw.util.ReviveSeal.seal(u));                          // L16 打复活封印
-            killLayers.add((b, u) -> b.killDirect(u));                                      // L17 封印后再击杀
+            // ===== L11–L20: 状态穿透层 =====
+            killLayers.add(EndGameTurretBuild::wipeHiddenState);                                 // L11 清隐藏血量/映射/计数器
+            killLayers.add(EndGameTurretBuild::killDirect);                                      // L12 清完隐藏状态再杀
+            killLayers.add(EndGameTurretBuild::clearProtectionFields);                           // L13 清防秒杀字段
+            killLayers.add(EndGameTurretBuild::applyOverkillDamage);                             // L14 浓缩过量伤害
+            killLayers.add(EndGameTurretBuild::purgeExternalHealthPools);                        // L15 清外部血量容器
+            killLayers.add(EndGameTurretBuild::killDirect);                                      // L16 再走一次击杀链
+            killLayers.add((b, u) -> zzw.util.ReviveSeal.seal(u));                          // L17 打复活封印
+            killLayers.add(EndGameTurretBuild::invokeForceHooks);                                // L18 调模组自带强制移除钩子
+            killLayers.add(EndGameTurretBuild::killDirect);                                      // L19 封印与钩子后再击杀
+            killLayers.add((b, u) -> u.dead = true);                                        // L20 死亡标记
 
-            // ===== L18–L23: 静态台账层 =====
-            killLayers.add((b, u) -> b.wipeStaticState(u.getClass(), u));                   // L18 单位类静态台账
-            killLayers.add((b, u) -> b.wipeStaticState(u.type.getClass(), u));              // L19 单位类型类静态台账
-            killLayers.add((b, u) -> b.wipeEnclosingStatic(u.getClass(), u));               // L20 单位的外部类
-            killLayers.add((b, u) -> b.wipeEnclosingStatic(u.type.getClass(), u));          // L21 类型的外部类
-            killLayers.add((b, u) -> b.wipeContentStatic(u));                               // L22 全部内容类静态台账
-            killLayers.add((b, u) -> b.wipeControllerStatic(u));                            // L23 控制器类静态台账
+            // ===== L21–L26: 静态台账层 =====
+            killLayers.add((b, u) -> b.wipeStaticState(u.getClass(), u));                   // L21 单位类静态台账
+            killLayers.add((b, u) -> b.wipeStaticState(u.type.getClass(), u));              // L22 单位类型类静态台账
+            killLayers.add((b, u) -> b.wipeEnclosingStatic(u.getClass(), u));               // L23 单位的外部类
+            killLayers.add((b, u) -> b.wipeEnclosingStatic(u.type.getClass(), u));          // L24 类型的外部类
+            killLayers.add(EndGameTurretBuild::wipeContentStatic);                               // L25 全部内容类静态台账
+            killLayers.add(EndGameTurretBuild::wipeControllerStatic);                            // L26 控制器类静态台账
 
-            // ===== L24–L33: 实体组层 =====
-            killLayers.add((b, u) -> b.hardRemove(u));                                      // L24 硬摘除
-            killLayers.add((b, u) -> b.removeFromGroup(Groups.unit, u));                    // L25 单位组
-            killLayers.add((b, u) -> b.removeFromGroup(Groups.all, u));                     // L26 全实体组
-            killLayers.add((b, u) -> b.removeFromGroup(Groups.draw, u));                    // L27 绘制组
-            killLayers.add((b, u) -> b.forceGroupInternals(u));                             // L28 强制清组内数组/索引
-            killLayers.add((b, u) -> b.removeOwnedBullets(u));                              // L29 清除遗留子弹
-            killLayers.add((b, u) -> b.removeFromAllGroups(u));                             // L30 反射遍历所有实体组
-            killLayers.add((b, u) -> b.scanAllGroup(u));                                    // L31 全组扫描
-            killLayers.add((b, u) -> b.scanUnitGroup(u));                                   // L32 单位组扫描
-            killLayers.add((b, u) -> b.scanDrawGroup(u));                                   // L33 绘制组扫描
+            // ===== L27–L36: 实体组层 =====
+            killLayers.add(EndGameTurretBuild::hardRemove);                                      // L27 硬摘除
+            killLayers.add((b, u) -> b.removeFromGroup(Groups.unit, u));                    // L28 单位组
+            killLayers.add((b, u) -> b.removeFromGroup(Groups.all, u));                     // L29 全实体组
+            killLayers.add((b, u) -> b.removeFromGroup(Groups.draw, u));                    // L30 绘制组
+            killLayers.add(EndGameTurretBuild::forceGroupInternals);                             // L31 强制清组内数组/索引
+            killLayers.add(EndGameTurretBuild::removeOwnedBullets);                              // L32 清除遗留子弹
+            killLayers.add(EndGameTurretBuild::removeFromAllGroups);                             // L33 反射遍历所有实体组
+            killLayers.add(EndGameTurretBuild::scanAllGroup);                                    // L34 全组扫描
+            killLayers.add(EndGameTurretBuild::scanUnitGroup);                                   // L35 单位组扫描
+            killLayers.add(EndGameTurretBuild::scanDrawGroup);                                   // L36 绘制组扫描
 
-            // ===== L34–L36: 复查层 =====
-            killLayers.add((b, u) -> b.wipeStaticState(u.getClass().getSuperclass(), u));   // L34 父类静态台账
+            // ===== L37–L39: 复查层 =====
+            killLayers.add((b, u) -> b.wipeStaticState(u.getClass().getSuperclass(), u));   // L37 父类静态台账
             killLayers.add((b, u) -> b.wipeEnclosingStatic(
-                u.type == null ? null : u.type.getClass().getEnclosingClass(), u));         // L35 类型外部类(空值安全)
-            killLayers.add((b, u) -> b.scanAllGroup(u));                                    // L36 再扫一次全组
+                u.type == null ? null : u.type.getClass().getEnclosingClass(), u));         // L38 类型外部类(空值安全)
+            killLayers.add(EndGameTurretBuild::scanAllGroup);                                    // L39 再扫一次全组
 
-            // ===== L37–L46: 延迟兜底层 =====
-            killLayers.add((b, u) -> b.scheduleClean(u, 0f));                               // L37 下一 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 1f));                               // L38 1 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 2f));                               // L39 2 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 4f));                               // L40 4 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 8f));                               // L41 8 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 16f));                              // L42 16 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 32f));                              // L43 32 tick
-            killLayers.add((b, u) -> b.scheduleClean(u, 60f));                              // L44 1 秒
-            killLayers.add((b, u) -> b.scheduleClean(u, 120f));                             // L45 2 秒
-            killLayers.add((b, u) -> b.scheduleClean(u, 300f));                             // L46 5 秒
+            // ===== L40–L49: 延迟兜底层 =====
+            killLayers.add((b, u) -> b.scheduleClean(u, 0f));                               // L40 下一 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 1f));                               // L41 1 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 2f));                               // L42 2 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 4f));                               // L43 4 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 8f));                               // L44 8 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 16f));                              // L45 16 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 32f));                              // L46 32 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 60f));                              // L47 1 秒
+            killLayers.add((b, u) -> b.scheduleClean(u, 120f));                             // L48 2 秒
+            killLayers.add((b, u) -> b.scheduleClean(u, 300f));                             // L49 5 秒
 
-            // ===== L47–L50: 收尾层 =====
-            killLayers.add((b, u) -> b.registerSuppression(u));                             // L47 短期黑名单
-            killLayers.add((b, u) -> b.forceGroupInternals(u));                             // L48 再清组内核
-            killLayers.add((b, u) -> b.removeFromAllGroups(u));                             // L49 再扫全部实体组
-            killLayers.add((b, u) -> b.finalizeKill(u));                                    // L50 最终收尾
+            // ===== L50–L53: 收尾层 =====
+            killLayers.add(EndGameTurretBuild::registerSuppression);                             // L50 短期黑名单
+            killLayers.add(EndGameTurretBuild::forceGroupInternals);                             // L51 再清组内核
+            killLayers.add(EndGameTurretBuild::removeFromAllGroups);                             // L52 再扫全部实体组
+            killLayers.add(EndGameTurretBuild::finalizeKill);                                    // L53 最终收尾
         }
 
         /** 单位是否仍然存在于实体组 / 仍标记为已加入。 */
@@ -1636,7 +1642,7 @@ public class EndGameTurret extends PowerTurret {
             });
         }
 
-        /** 延迟复查使用的简化清理: 不再次进入 50 层, 避免任务爆炸。 */
+        /** 延迟复查使用的简化清理: 不再次进入完整阶梯, 避免任务爆炸。 */
         protected void deferredClean(Unit u){
             if(u == null) return;
             try{
@@ -2244,7 +2250,7 @@ public class EndGameTurret extends PowerTurret {
                     continue;
                 }
 
-                // 又被加回来了: 重置计时, 走一次完整 50 层阶梯
+                // 又被加回来了: 重置计时, 走一次完整阶梯
                 suppressedIds.put(id, suppressFrames);
                 annihilateUnit(u);
             }
@@ -2252,15 +2258,94 @@ public class EndGameTurret extends PowerTurret {
             suppressScratch.clear();
         }
 
-        /** 注入过量伤害: maxHealth + 1000, 再分 5 段补写 maxHealth/5。 */
+        /**
+         * ★ 浓缩直击: 用一次压倒性的伤害把目标直接打穿。
+         *
+         * <p>先走单位自身的伤害管线 —— 这样它自己的减伤、护盾、死亡事件与自定义
+         * 死亡逻辑都会正常触发; 再把血量一次性写到远低于 0 的位置, 覆盖
+         * "伤害被单次上限 / 百分比减伤吃掉" 的实现。两步都只用<b>一击</b>的量,
+         * 不分摊成多段小额写入 (分摊会被逐段的上限吃掉, 等于没打)。</p>
+         */
+        protected void concentratedStrike(Unit u){
+            if(u == null) return;
+
+            float max = 1f;
+            try{
+                max = Math.max(u.maxHealth(), 1f);
+            }catch(Throwable ignored){
+            }
+
+            // 一击的伤害量: 先按最大血量的 1000 倍算, 再垫一个 10 亿的下限,
+            // 并夹到有限值, 避免 Infinity/NaN 扩散到特效与统计。
+            float amount;
+            try{
+                amount = (float)Math.min((double)max * 1000d + 1_000_000_000d, 1e30d);
+            }catch(Throwable ignored){
+                amount = 1_000_000_000f;
+            }
+
+            // 第一段: 走它自己的伤害管线 (触发减伤 / 护盾 / 死亡事件)
+            try{
+                u.damage(amount);
+            }catch(Throwable ignored){
+            }
+
+            // 第二段: 一次性把血量写到负数, 兜住"伤害被拒收"的实现
+            try{
+                u.health = Math.min(u.health, 0f) - amount;
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 类 → 单位自带的强制移除/击杀钩子方法缓存。 */
+        protected static final Map<Class<?>, Seq<java.lang.reflect.Method>> forceHookCache = new ConcurrentHashMap<>();
+
+        /**
+         * 调用单位自身公开的强制移除/击杀钩子。
+         *
+         * <p>部分模组重写了 {@code remove()/destroy()} 并拒绝死亡, 只认自己那套
+         * "强制移除" 协议; 直接改实体组会让它变成"本体已不在引擎组里、却被外部
+         * 每帧继续更新"的幽灵。这里只按方法命名约定 (以 {@code force} 开头且含
+         * {@code remove/kill/erase/purge/despawn/delete}) 查找并调用,
+         * 不涉及任何模组名或单位名。</p>
+         */
+        protected void invokeForceHooks(Unit u){
+            if(u == null) return;
+
+            Seq<java.lang.reflect.Method> hooks = forceHookCache.computeIfAbsent(u.getClass(), c -> {
+                Seq<java.lang.reflect.Method> out = new Seq<>();
+                for(java.lang.reflect.Method m : c.getMethods()){
+                    if(m.getParameterCount() != 0) continue;
+                    String decl = m.getDeclaringClass().getName();
+                    if(decl.startsWith("mindustry.") || decl.startsWith("arc.")
+                        || decl.startsWith("java.") || decl.startsWith("javax.")
+                        || decl.startsWith("sun.") || decl.startsWith("jdk.")) continue;
+                    String n = m.getName().toLowerCase(java.util.Locale.ROOT);
+                    if(!n.startsWith("force")) continue;
+                    if(!(n.contains("remove") || n.contains("kill") || n.contains("erase")
+                        || n.contains("purge") || n.contains("despawn") || n.contains("delete"))) continue;
+                    try{
+                        m.setAccessible(true);
+                        out.add(m);
+                    }catch(Throwable ignored){
+                    }
+                }
+                return out;
+            });
+
+            for(int i = 0; i < hooks.size; i++){
+                try{
+                    hooks.get(i).invoke(u);
+                }catch(Throwable ignored){
+                }
+            }
+        }
+
+        /** 注入过量伤害 (浓缩为一次写入): 直接把血量压到远低于 0。 */
         protected void applyOverkillDamage(Unit u){
             try{
-                float max = u.maxHealth();
-                u.health -= max + 1000f;
-                float chunk = max / 5f;
-                for(int i = 0; i < 5; i++){
-                    u.health -= chunk;
-                }
+                float max = Math.max(u.maxHealth(), 1f);
+                u.health = Math.min(u.health, 0f) - max * 10f - 1_000_000f;
             }catch(Throwable ignored){
             }
         }
