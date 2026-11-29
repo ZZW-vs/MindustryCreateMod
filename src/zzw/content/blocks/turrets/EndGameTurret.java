@@ -88,7 +88,7 @@ import zzw.util.HueLabel;
  *   <li>{@code Utils.trueEachBlock} → 项目内 {@link UnityUtils#trueEachBlock};</li>
  *   <li>{@code Utils.nearbyEnemySorted} → 项目内 {@link UnityUtils#nearbyEnemySorted};</li>
  *   <li>{@code AntiCheat.annihilateEntity} → 本类的 {@link #annihilateUnit}
- *       (反射克制 FlameOut 共鸣/消沉等 "神秘特殊机制" 的不死单位) +
+ *       (通用反射清理: 停控制器/武器、清隐藏血量与复活台账、硬摘除 + 短期黑名单) +
  *       {@link #annihilateEntity} 统一入口;</li>
  *   <li>{@code SlowLightningType.create(...)} → 项目内自包含的
  *       {@link SlowLightning} (由本建筑在 {@code updateTile/draw} 中驱动)。</li>
@@ -156,7 +156,6 @@ public class EndGameTurret extends PowerTurret {
     // 可能有上百个单位, 反射开销会直接拖慢帧率。这里把 "单位类 → 字段" 与
     // "单位类 → 外部模组类" 的查找结果缓存起来, 后续击杀只做一次 Map 查询。
     private static final Map<Class<?>, Map<String, Field>> fieldCache = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, Map<String, Class<?>>> modClassCache = new ConcurrentHashMap<>();
 
     /** 眼睛目标刷新计时器索引 (PU132 eyeTime)。 */
     protected int eyeTime = timers++;
@@ -790,9 +789,12 @@ public class EndGameTurret extends PowerTurret {
             }
 
             // ★ 持续施压: 被自身回溯拉回来的"哈希表血量"单位, 低频重新判定
-            if(!suppressedUnits.isEmpty() && timer.get(suppressTime, 8f)){
+            if(suppressedIds.size > 0 && timer.get(suppressTime, 8f)){
                 suppressTick();
             }
+
+            // ★ 幽灵单位巡检: 血量已空但仍在实体组里继续运行的敌方单位
+            ghostTick();
 
             updateEyes();
 
@@ -1279,18 +1281,21 @@ public class EndGameTurret extends PowerTurret {
         }
 
         /**
-         * ★ 湮灭单位 —— 三级升级链, 保证任何单位都能被真正消灭, 同时把开销压到最低。
+         * ★ 湮灭单位 —— 分级升级链, 保证任何单位都能被真正消灭, 同时把开销压到最低。
          *
-         * <p>需求: "特别强但开销大的手段放到最低优先级: 只有前面的手段全部失效时才启用,
-         * 正常运行时不启用"。这里的层级顺序就是该优先级:</p>
+         * <p>层级顺序即优先级, 只有前一层完全失效才会进入下一层:</p>
          * <ol>
+         *   <li><b>第零层 (通用状态清除)</b>: 先停掉控制器与全部武器状态, 再沿目标单位的
+         *       类继承链把隐藏血量台账、映射表、数组、计数器等状态归零或清空。
+         *       不依赖任何模组名或单位名;</li>
          *   <li><b>第一层 (极低成本)</b>: 血量归零 + 引擎 {@code kill → destroy → remove}。
          *       原版单位、绝大多数模组单位都在这一层就消失;</li>
          *   <li><b>第二层 (低成本)</b>: 打上复活封印 {@link zzw.util.ReviveSeal} 后再走一次
-         *       击杀链 —— 覆盖"会检查血量台账复活"的本项目 End 单位</li>
+         *       击杀链 —— 覆盖"会检查血量台账复活"的单位;</li>
          *   <li><b>第三层 (高成本, 反射)</b>: 只在单位仍然存活/仍在实体组里时启用 ——
-         *       关闭外部复活注册表、清空防秒杀字段、打穿独立血量池、移植 FlameOut 的
-         *       两种"逆天攻击", 最后从实体组硬摘除。</li>
+         *       再次停止控制器、清除继承链状态、清空防秒杀字段、注入过量伤害,
+         *       最后从实体组硬摘除, 并把单位 id 挂进短期黑名单,
+         *       防止外部逻辑再次把它加回实体组。</li>
          * </ol>
          *
          * <p>另外两条设计约束保持不变: 不写 NaN 坐标 (会扩散到特效/索敌/统计),
@@ -1301,232 +1306,232 @@ public class EndGameTurret extends PowerTurret {
         void annihilateUnit(Unit u){
             if(u == null) return;
 
-            // ★ FlameOut 共鸣单位必须走它自己的移除协议 (见 purgeFlameEmpathy):
-            //   它重写了 remove()/destroy() 并拒绝死亡, 用普通击杀链只会被"假死"——
-            //   AI 仍被 FO 每帧直接 update()、拖尾/技能照常, 但本体已不在引擎组里而消失。
-            if(purgeFlameEmpathy(u)) return;
-
-            // ★ 第零层: 反制 Exogenesis「熵 / Seraph」的隐藏哈希真血。
-            //   必须在任何伤害/击杀之前抽掉真血表, 否则 killDirect 会命中它的
-            //   "硬抹除 → 快照静默复活" 分支 (见下方方法注释)。
-            counterExogenesisHiddenHealth(u);
+            // ★ 第零层: 先停控制器和武器, 再清隐藏状态。
+            //   必须在任何伤害/击杀之前完成, 否则对方的 AI/开火逻辑仍会在死亡后继续跑。
+            stopUnit(u);
+            wipeHiddenState(u);
 
             // ★ 第一层: 廉价击杀
-            if(killDirect(u)) return;
+            if(killDirect(u)){
+                // 模组单位可能被外部逻辑重新加回实体组, 先挂进短期黑名单
+                registerSuppression(u);
+                return;
+            }
 
             // ★ 第二层: 复活封印后重试
             zzw.util.ReviveSeal.seal(u);
-            if(killDirect(u)) return;
+            if(killDirect(u)){
+                registerSuppression(u);
+                return;
+            }
 
             // ★ 第三层: 反射拆解 (只有打不死的单位才会走到这里)
             annihilateStubbornUnit(u);
         }
 
-        // ================= Exogenesis 隐藏哈希真血 (熵 / Seraph) =================
+        // ================= 通用隐藏状态清除 =================
 
         /**
-         * ★ 反制 Exogenesis 的隐藏哈希真血 BOSS。
+         * 沿目标单位的整条类继承链, 清除隐藏血量台账、映射表、数组与计数器。
          *
-         * <p>反编译 {@code ExogenesisOld-Java重铸bata4.jar} 后确认: 熵
-         * ({@code exogenesisold-seraph}) 的血量不在单位上, 而是存在模组主类
-         * {@code exogenesisold.ExogenesisOld} 实例的 {@code seraphHp} 哈希表里
-         * (键 = 单位 id)。配套还有:</p>
-         * <ul>
-         *   <li>{@code seraphMitigationBar}: 动态减伤条 —— 当前真血低于它时伤害只吃 1%,
-         *       结果低于它 5% 时直接锁血; 有仇恨时每帧掉 maxHealth/10800 (=3 分钟);</li>
-         *   <li>{@code seraphSnap}: 每 30 秒一次的快照, 被秒杀后用来原地回滚;</li>
-         *   <li>{@code seraphWatch}: 每帧检查"单位没了但真血还在"的条目并重新 add(),
-         *       也就是作者说的"静默复活";</li>
-         *   <li>{@code seraphDirectWriteFrames / seraphFloorFrames}: 血量归零的容忍计数。</li>
-         * </ul>
-         *
-         * <p>突破点: 把 {@code seraphHp} 里该 id 的值写成 <b>0</b>, 不要删条目 ——
-         * 写成 0 后 {@code SeraphUnit.isHardErase()} 会直接返回 false, 走正常死亡;
-         * 若删掉条目, 它的判定会退化成 "prevHealth &gt; 0 即硬抹除", 反而触发快照复活。
-         * 随后清掉减伤条/快照/watch/帧计数, 并复位单位自身的
-         * {@code hardEraseKill / prevHealth / invFrames}, 使 kill/destroy/remove
-         * 的每一条路径都不会被拉回来。</p>
-         *
-         * <p>顺带处理同模组的「奇点 / Avetronox」({@code exogenesisold-sagittarius}):
-         * 它同样有 {@code hardEraseKill} + {@code sagWatch} 的原地复活, 这里一并摘除
-         * 监视表并清掉它的伤害窗口计数。</p>
-         *
-         * @return true 表示目标是 Exogenesis 的隐藏血量 BOSS (调用方继续走击杀链即可)
+         * <p>只处理目标单位自身类链上的字段与它们直接持有的状态对象; 引擎侧
+         * ({@code mindustry.*}) 的字段一律保留, 避免破坏实体组、坐标、队伍等运行状态。
+         * 不包含任何模组名或单位名, 对任意单位一视同仁。</p>
          */
-        protected boolean counterExogenesisHiddenHealth(Unit u){
-            if(u == null || u.type == null) return false;
+        protected void wipeHiddenState(Unit u){
+            if(u == null) return;
+            // 原版单位没有自定义字段, 直接跳过反射
+            if(u.getClass().getName().startsWith("mindustry.")) return;
+            try{
+                java.util.IdentityHashMap<Object, Boolean> visited = new java.util.IdentityHashMap<>();
+                wipeStateFields(u, u, 0, visited, true);
+            }catch(Throwable ignored){
+            }
+        }
 
-            String typeName = u.type.name;
-            String className = u.getClass().getName();
-            boolean seraph = "exogenesisold-seraph".equals(typeName) || "exogenesisold.SeraphUnit".equals(className);
-            boolean avetronox = "exogenesisold-sagittarius".equals(typeName) || "exogenesisold.AvetronoxUnit".equals(className);
-            if(!seraph && !avetronox) return false;
+        /**
+         * 递归清除状态字段。
+         *
+         * @param holder 当前持有者 (单位本身或其状态对象)
+         * @param u      目标单位
+         * @param depth  递归深度 (最多 2 层)
+         * @param root   是否为类链根节点; 根节点才处理静态台账
+         */
+        protected void wipeStateFields(Object holder, Unit u, int depth,
+                                       java.util.IdentityHashMap<Object, Boolean> visited, boolean root){
+            if(holder == null || depth > 2 || visited.size() > 96
+                || visited.put(holder, Boolean.TRUE) != null) return;
 
-            Object mod = staticFieldOf(u, "exogenesisold.ExogenesisOld", "instance");
-            if(mod != null){
-                if(seraph){
-                    // 真血写 0 (不能 remove), 减伤条清零 → 不再触发 99% 减伤/锁血/锁死
-                    mapPut(mod, "seraphHp", u.id, 0f);
-                    mapPut(mod, "seraphMitigationBar", u.id, 0f);
-                    // 快照 / 监视 / 计时全部摘除 → 不会快照回滚, 也不会重置血量或复活
-                    mapRemove(mod, "seraphPrevHealth", u.id);
-                    mapRemove(mod, "seraphSnap", u.id);
-                    mapRemove(mod, "seraphWatch", u.id);
-                    mapRemove(mod, "seraphDirectWriteFrames", u.id);
-                    mapRemove(mod, "seraphFloorFrames", u.id);
-                    mapRemove(mod, "seraphDefenseBaseline", u.id);
-                    mapRemove(mod, "seraphDefenseBaselineTime", u.id);
-                    mapRemove(mod, "seraphUndoFxTime", u.id);
-                    mapRemove(mod, "seraphLastAttackTime", u.id);
+            for(Field f : allFields(holder.getClass())){
+                try{
+                    if(f.isSynthetic()) continue;
+
+                    Class<?> decl = f.getDeclaringClass();
+                    String declName = decl.getName();
+                    // 引擎/框架/JDK 状态不碰, 只处理模组自定义类
+                    if(declName.startsWith("mindustry.") || declName.startsWith("arc.")
+                        || declName.startsWith("java.") || declName.startsWith("javax.")
+                        || declName.startsWith("sun.") || declName.startsWith("jdk.")){
+                        continue;
+                    }
+
+                    int mods = f.getModifiers();
+                    boolean isStatic = java.lang.reflect.Modifier.isStatic(mods);
+                    if(isStatic && !root) continue;
+
+                    Class<?> type = f.getType();
+                    String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+                    boolean healthish = healthName.matcher(n).matches() && !n.contains("max");
+                    boolean stateish = healthish || stateName(n);
+
+                    // 布尔: 只清死亡拒绝/复活/保护类开关
+                    if(type == boolean.class){
+                        if(stateish) f.setBoolean(holder, false);
+                        continue;
+                    }
+
+                    // 自定义类里的数值字段: 计数器/隐藏血量/计时器一律归零
+                    // (max 系列保持原值, 避免 maxHealth = 0 造成除零/NaN)
+                    if(type.isPrimitive()){
+                        if((!isStatic || healthish) && !n.contains("max")){
+                            setPrimitive(f, holder, 0);
+                        }
+                        continue;
+                    }
+
+                    // 包装类型数值
+                    if(Number.class.isAssignableFrom(type)){
+                        if((!isStatic || healthish) && !n.contains("max")){
+                            f.set(holder, zeroNumber(type));
+                        }
+                        continue;
+                    }
+
+                    // 原子计数器
+                    Object atom = f.get(isStatic ? null : holder);
+                    if(atom instanceof java.util.concurrent.atomic.AtomicInteger){
+                        ((java.util.concurrent.atomic.AtomicInteger)atom).set(0);
+                        continue;
+                    }
+                    if(atom instanceof java.util.concurrent.atomic.AtomicLong){
+                        ((java.util.concurrent.atomic.AtomicLong)atom).set(0L);
+                        continue;
+                    }
+
+                    Object value = atom;
+                    if(value == null) continue;
+
+                    // 数组: 数值数组清零, 对象数组摘掉目标单位。
+                    // 静态数值数组可能是全模组共享的常量表, 不在这里清零。
+                    if(value.getClass().isArray()){
+                        Class<?> ct = value.getClass().getComponentType();
+                        if((!isStatic || !ct.isPrimitive()) && !n.contains("max")
+                            && zeroArray(value, u, healthish)){
+                            continue;
+                        }
+                    }
+
+                    // 容器: 清零/摘除与目标单位相关的条目
+                    if(zeroUnitEntries(value, u, healthish && !isStatic)){
+                        continue;
+                    }
+
+                    // 再深入一层: 自定义状态对象 (不按字段名猜, 只排除引擎/框架类型)
+                    String valueName = value.getClass().getName();
+                    if(depth < 2
+                        && !(value instanceof Unit)
+                        && !(value instanceof mindustry.type.UnitType)
+                        && !(value instanceof Block)
+                        && !(value instanceof BulletType)
+                        && !(value instanceof arc.graphics.Color)
+                        && !valueName.startsWith("mindustry.")
+                        && !valueName.startsWith("arc.")
+                        && !valueName.startsWith("java.")
+                        && !valueName.startsWith("javax.")){
+                        wipeStateFields(value, u, depth + 1, visited, false);
+                    }
+                }catch(Throwable ignored){
+                }
+            }
+        }
+
+        /** 名字里带状态/复活/血量语义的字段 (通用英文词, 不含任何模组或单位标识)。 */
+        protected static boolean stateName(String n){
+            return n.contains("health") || n.contains("hp") || n.contains("blood")
+                || n.contains("life") || n.contains("vital") || n.contains("durab")
+                || n.contains("hull") || n.contains("reviv") || n.contains("respawn")
+                || n.contains("immortal") || n.contains("invinc") || n.contains("protect")
+                || n.contains("erase") || n.contains("snap") || n.contains("watch")
+                || n.contains("ledger") || n.contains("pool") || n.contains("counter")
+                || n.contains("timer") || n.contains("frame") || n.contains("tick")
+                || n.contains("data") || n.contains("state") || n.contains("attr")
+                || n.contains("status") || n.contains("storage") || n.contains("holder")
+                || n.contains("record") || n.contains("table") || n.contains("manager")
+                || n.contains("body");
+        }
+
+        /** 把任意原始数值字段写成 0。 */
+        protected static void setPrimitive(Field f, Object holder, double value){
+            try{
+                Class<?> t = f.getType();
+                if(t == float.class) f.setFloat(holder, (float)value);
+                else if(t == double.class) f.setDouble(holder, value);
+                else if(t == int.class) f.setInt(holder, (int)value);
+                else if(t == long.class) f.setLong(holder, (long)value);
+                else if(t == short.class) f.setShort(holder, (short)value);
+                else if(t == byte.class) f.setByte(holder, (byte)value);
+                else if(t == char.class) f.setChar(holder, (char)value);
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 包装数值类型的 0 值。 */
+        protected static Object zeroNumber(Class<?> type){
+            if(type == Double.class) return 0d;
+            if(type == Long.class) return 0L;
+            if(type == Integer.class) return 0;
+            if(type == Short.class) return (short)0;
+            if(type == Byte.class) return (byte)0;
+            if(type == Float.class) return 0f;
+            return 0f;
+        }
+
+        /** 数值数组清零; 对象数组摘除目标单位及其持有者。 */
+        protected boolean zeroArray(Object array, Unit u, boolean zeroAll){
+            boolean changed = false;
+            try{
+                Class<?> ct = array.getClass().getComponentType();
+                int len = java.lang.reflect.Array.getLength(array);
+                if(ct.isPrimitive()){
+                    if(ct == boolean.class){
+                        if(zeroAll){
+                            for(int i = 0; i < len; i++) java.lang.reflect.Array.setBoolean(array, i, false);
+                            changed = true;
+                        }
+                    }else if(ct != char.class && ct != byte.class){
+                        for(int i = 0; i < len; i++){
+                            if(ct == float.class) java.lang.reflect.Array.setFloat(array, i, 0f);
+                            else if(ct == double.class) java.lang.reflect.Array.setDouble(array, i, 0d);
+                            else if(ct == int.class) java.lang.reflect.Array.setInt(array, i, 0);
+                            else if(ct == long.class) java.lang.reflect.Array.setLong(array, i, 0L);
+                            else if(ct == short.class) java.lang.reflect.Array.setShort(array, i, (short)0);
+                        }
+                        changed = len > 0;
+                    }
                 }else{
-                    // Avetronox: 摘掉 watch 表, 避免 hardErase 判定后原地复活
-                    mapRemove(mod, "sagWatch", u.id);
-                    mapRemove(mod, "sagPrevHp", u.id);
-                    mapRemove(mod, "sagInstaKillCandidates", u.id);
-                    mapRemove(mod, "sagNearestEnemy", u.id);
-                    mapRemove(mod, "sagLost", u.id);
-                }
-            }
-
-            // 单位自身: 关掉硬抹除标记, 复位 handleSeraph/handleAvetronoxProtection
-            // 用来判断复活的字段 (prevHealth 落在 [0,6000] 也会让 isHardErase 直接 false)
-            setUnitBoolField(u, u.getClass(), "hardEraseKill", false);
-            setUnitField(u, u.getClass(), "invFrames", 0f);
-            setUnitField(u, u.getClass(), "prevHealth", 0f);
-            if(avetronox){
-                setUnitField(u, u.getClass(), "damageInWindow", 0f);
-            }
-            return true;
-        }
-
-        /** 读取其它模组主类的静态字段 (类/字段不存在时返回 null)。 */
-        protected Object staticFieldOf(Unit u, String className, String fieldName){
-            try{
-                Class<?> cls = findModClassCached(u, className);
-                if(cls == null) return null;
-                Field f = findField(cls, fieldName);
-                return f == null ? null : f.get(null);
-            }catch(Throwable ignored){
-                return null;
-            }
-        }
-
-        /** 把 (id → 数值) 容器里该单位的条目写成给定值 (支持 java.util.Map / IntMap)。 */
-        @SuppressWarnings("unchecked")
-        protected void mapPut(Object holder, String fieldName, int id, float value){
-            try{
-                Field f = findField(holder.getClass(), fieldName);
-                if(f == null) return;
-                Object map = f.get(holder);
-                if(map instanceof java.util.Map){
-                    ((java.util.Map<Object, Object>)map).put(id, value);
-                }else if(map instanceof arc.struct.IntFloatMap){
-                    ((arc.struct.IntFloatMap)map).put(id, value);
-                }else if(map instanceof arc.struct.IntMap){
-                    ((arc.struct.IntMap<Object>)map).put(id, value);
-                }
-            }catch(Throwable ignored){
-            }
-        }
-
-        /** 从 (id → 任意) 容器里摘除该单位的条目。 */
-        protected void mapRemove(Object holder, String fieldName, int id){
-            try{
-                Field f = findField(holder.getClass(), fieldName);
-                if(f == null) return;
-                Object map = f.get(holder);
-                if(map instanceof java.util.Map){
-                    ((java.util.Map<?, ?>)map).remove(id);
-                }else if(map instanceof arc.struct.IntMap){
-                    ((arc.struct.IntMap<?>)map).remove(id);
-                }else if(map instanceof arc.struct.IntSet){
-                    ((arc.struct.IntSet)map).remove(id);
-                }
-            }catch(Throwable ignored){
-            }
-        }
-
-        // ================= FlameOut 共鸣单位 (走它自己的移除协议) =================
-
-        /**
-         * ★ 修复 FO 共鸣单位"假死"。
-         *
-         * <p>成因: {@code EmpathyUnit} 重写了 {@code remove()}/{@code destroy()}, 只有它自己的
-         * {@code trueHealth} 归零才会真正移除; 若我们直接反射把它从 {@code Groups.unit/draw/all}
-         * 摘掉并把 {@code added} 置 false, FO 的 `EmpathyDamage` 仍持有它的引用:</p>
-         * <ul>
-         *   <li>{@code EmpathyDamage.update()} 每 15 帧发现它"不在 Groups.all", 会递增
-         *       {@code removeCount}, 并 {@code add()}/{@code duplicate()} 把它重新拉回来;</li>
-         *   <li>{@code removeCount >= 5} 后 FO 每帧直接调用它的 {@code update()} ——
-         *       AI 继续瞄准/攻击/放技能, 拖尾与技能特效照常绘制;</li>
-         *   <li>但引擎侧该实体已 not added, 本体贴图不再按正常单位绘制 —— 于是出现
-         *       "单位还活着、拖尾还在, 但本体和贴图消失"的半死状态。</li>
-         * </ul>
-         *
-         * <p>正确做法与 FO 自己的 {@code forceKillAllEmpathy()} 一致: 先从
-         * {@code EmpathyDamage.units / empathyMap} 摘掉持有者 (断掉 update/draw 与
-         * duplicate 重生), 再调用它公开的 {@code forceRemove()} (停 AI 音效 + 正规
-         * {@code super.remove()})。这样单位是"真正被移除", 不会残留半死状态。</p>
-         *
-         * @return true 表示已按 FO 协议处理完成 (调用方无需再做反射拆解)
-         */
-        protected boolean purgeFlameEmpathy(Unit u){
-            // 用单位自己的 ClassLoader 找 FO 的类 (跨模组 Class.forName 不可靠), 结果按类缓存
-            Class<?> empathyCls = findModClassCached(u, "flame.unit.empathy.EmpathyUnit");
-            if(empathyCls == null || !empathyCls.isInstance(u)) return false;
-
-            try{
-                Class<?> damageCls = findModClassCached(u, "flame.unit.empathy.EmpathyDamage");
-                if(damageCls == null) return false;
-
-                // 1) 摘掉 FO 的持有者引用 (units / empathyMap), 含被 duplicate 出来的新实例
-                Seq<Unit> duplicates = new Seq<>();
-                Object holderSeq = findField(damageCls, "units").get(null);
-                Object empathyMap = findField(damageCls, "empathyMap").get(null);
-
-                if(holderSeq instanceof Seq){
-                    Seq<?> seq = (Seq<?>)holderSeq;
-                    for(int i = seq.size - 1; i >= 0; i--){
-                        Object holder = seq.get(i);
-                        if(holder == null) continue;
-                        Unit hu = (Unit)findField(holder.getClass(), "unit").get(holder);
-                        if(hu == null) continue;
-
-                        // 同一对象 / 同 id / 同一位置上的 duplicate (FO 重生时会原地复制新实例)
-                        boolean same = hu == u || hu.id == u.id
-                            || (hu.type == u.type && Mathf.within(hu.x, hu.y, u.x, u.y, hu.hitSize + u.hitSize + 200f));
-                        if(!same) continue;
-
-                        if(hu != u && !duplicates.contains(hu)) duplicates.add(hu);
-                        ((Seq)seq).remove(i);
-                        if(empathyMap instanceof arc.struct.IntMap){
-                            ((arc.struct.IntMap)empathyMap).remove(hu.id);
+                    for(int i = len - 1; i >= 0; i--){
+                        Object e = java.lang.reflect.Array.get(array, i);
+                        if(e == u || holderUnit(e) == u){
+                            java.lang.reflect.Array.set(array, i, null);
+                            changed = true;
                         }
                     }
                 }
-                if(empathyMap instanceof arc.struct.IntMap){
-                    ((arc.struct.IntMap)empathyMap).remove(u.id);
-                }
-
-                // 2) 走 FO 自己的 forceRemove() —— 正规移除, 不触发 duplicate 重生
-                java.lang.reflect.Method forceRemove = empathyCls.getMethod("forceRemove");
-                forceRemove.invoke(u);
-
-                // 3) duplicate 出来的实例 FO 已经不再管理, 也一并正规移除
-                for(Unit other : duplicates){
-                    if(other != null && other != u && other.isAdded()){
-                        try{
-                            forceRemove.invoke(other);
-                        }catch(Throwable ignored){
-                        }
-                    }
-                }
-
-                return !u.isAdded();
             }catch(Throwable ignored){
-                return false;
             }
+            return changed;
         }
+
 
         /**
          * 廉价击杀: 血量归零 → {@code kill()} → {@code destroy()} → {@code remove()},
@@ -1563,64 +1568,45 @@ public class EndGameTurret extends PowerTurret {
         }
 
         /**
-         * 第三层: 反射拆解"打不死的单位" (FlameOut 共鸣/消沉、其它锁血模组)。
+         * 第三层: 反射拆解"打不死的单位"。
          *
-         * <p>开销大, 只在 {@link #annihilateUnit} 的前两层全部失效时才会执行。</p>
+         * <p>开销大, 只在 {@link #annihilateUnit} 的前两层全部失效时才会执行。
+         * 全程不使用任何模组名或单位名, 只按类继承链与字段类型做通用清理。</p>
          */
         void annihilateStubbornUnit(Unit u){
             if(!u.isAdded() && u.dead) return;
 
-            // 外部 "复活注册表" (FlameOut EmpathyDamage) 的启用开关,
-            // 必须在整段击杀流程里保持关闭, 否则 remove() 时会 duplicate() 重生。
-            Class<?> reviveRegistry = findModClassCached(u, "flame.unit.empathy.EmpathyDamage");
-            Boolean reviveWasOn = disableExternalRevive(reviveRegistry);
-            // ★ FlameOut 共鸣的 5 分钟后自动重生总开关 (FlameSettings.empathyRespawn)
-            Boolean respawnWasOn = disableFlameRespawn(u);
-
             try{
-                // ★ 清除各类 "防秒杀/死亡拒绝" 字段 (含 antiCheat/ac 嵌套台账)
+                // 再次停控制器/武器, 并清除继承链上的隐藏状态
+                // (第一层的击杀可能已被对方重新写回)
+                stopUnit(u);
+                wipeHiddenState(u);
+
+                // 清除常见的防秒杀字段
                 clearProtectionFields(u);
 
-                // ★ 摘除外部复活注册表并关闭共鸣的复活生成器
-                if(reviveRegistry != null){
-                    purgeReviveRegistry(reviveRegistry, u);
-                    neutralizeReviveSpawner(reviveRegistry);
-                }
+                // 注入过量伤害, 让仍然走伤害判定的单位直接越过血量
+                applyOverkillDamage(u);
 
-                // ★ 打穿模组的 "独立血量池"
-                breakExternalTrueHealth(u);
-
-                // ★ 移植 FlameOut 的两种 "逆天攻击" 作为额外秒杀手段
-                //   消沉 (Despondency) 的长矛贯穿: 直接注入 maxHealth + 1000 的伤害,
-                //   绕开一切防作弊上限 —— 原版武器就是这么强杀的。
-                applyDespondencySpear(u);
-                //   共鸣 (Empathy) 的黑洞坍缩: 5 段 maxHealth/5 连续写入。
-                applyEmpathyCollapse(u);
-
-                // ★ 血量归零 → 正常击杀链 (kill/destroy/remove 都已被封印放行)
+                // 血量归零 → 正常击杀链
                 killDirect(u);
 
-                // ★ 第四层 (最末兜底): 穿透"把血量存在模组内部容器里"的实现 ——
-                //   反射遍历单位对象图, 找到血量字段/血量容器并清零, 然后再走一次击杀链。
+                // 穿透"把血量存在内部容器里"的实现, 再试一次击杀
                 if(purgeExternalHealthPools(u)){
                     killDirect(u);
                 }
 
-                // ★ 兜底 —— 标记 dead 并直接从实体组摘除。
-                //   即使单位重写了 remove()/destroy() 并拒绝死亡, 这里也能保证它消失。
+                // 标记 dead 并直接从实体组摘除
                 try{
                     u.dead = true;
                 }catch(Throwable ignored){
                 }
                 hardRemove(u);
 
-                // ★ 仍可能被它自己的字段回溯重新拉回来 → 登记 "持续施压",
-                //   周期性重新判定 (数量与时长都有上限, 不参与常规战斗开销)。
+                // 挂进短期黑名单: 外部逻辑若再次把它加回实体组,
+                // 后续 tick 会重新清理并移除, 直到黑名单到期。
                 registerSuppression(u);
             }catch(Throwable ignored){
-            }finally{
-                restoreExternalRevive(reviveRegistry, reviveWasOn);
-                restoreFlameRespawn(u, respawnWasOn);
             }
         }
 
@@ -1747,7 +1733,8 @@ public class EndGameTurret extends PowerTurret {
                 if(container instanceof java.util.Map){
                     java.util.Map.Entry<?, ?>[] entries = ((java.util.Map<?, ?>)container).entrySet().toArray(new java.util.Map.Entry[0]);
                     for(java.util.Map.Entry<?, ?> e : entries){
-                        if((zeroAll || keyMatches(e.getKey(), u)) && e.getValue() instanceof Number){
+                        if((zeroAll || keyMatches(e.getKey(), u) || holderUnit(e.getKey()) == u)
+                            && e.getValue() instanceof Number){
                             ((java.util.Map)container).put(e.getKey(), 0f);
                             changed = true;
                         }
@@ -1756,7 +1743,8 @@ public class EndGameTurret extends PowerTurret {
                     arc.struct.ObjectMap map = (arc.struct.ObjectMap)container;
                     for(Object o : map){
                         arc.struct.ObjectMap.Entry entry = (arc.struct.ObjectMap.Entry)o;
-                        if((zeroAll || keyMatches(entry.key, u)) && entry.value instanceof Number){
+                        if((zeroAll || keyMatches(entry.key, u) || holderUnit(entry.key) == u)
+                            && entry.value instanceof Number){
                             entry.value = 0f;
                             changed = true;
                         }
@@ -1768,9 +1756,15 @@ public class EndGameTurret extends PowerTurret {
                             map.put(k, 0f);
                             changed = true;
                         }
-                    }else if(map.containsKey(u)){
-                        map.put(u, 0f);
-                        changed = true;
+                    }else{
+                        java.util.ArrayList<Object> keys = new java.util.ArrayList<>();
+                        for(Object k : map.keys()) keys.add(k);
+                        for(Object k : keys){
+                            if(keyMatches(k, u) || holderUnit(k) == u){
+                                map.put(k, 0f);
+                                changed = true;
+                            }
+                        }
                     }
                 }else if(container instanceof arc.struct.IntMap){
                     arc.struct.IntMap map = (arc.struct.IntMap)container;
@@ -1785,12 +1779,59 @@ public class EndGameTurret extends PowerTurret {
                         map.put(u.id, 0f);
                         changed = true;
                     }
+                }else if(container instanceof arc.struct.IntIntMap){
+                    arc.struct.IntIntMap map = (arc.struct.IntIntMap)container;
+                    if(map.containsKey(u.id)){
+                        if(zeroAll) map.put(u.id, 0);
+                        else map.remove(u.id);
+                        changed = true;
+                    }
                 }else if(container instanceof arc.struct.LongMap){
                     arc.struct.LongMap map = (arc.struct.LongMap)container;
                     if(map.containsKey(u.id)){
                         if(zeroAll) map.put(u.id, 0f);
                         else map.remove(u.id);
                         changed = true;
+                    }
+                }else if(container instanceof arc.struct.IntSet){
+                    if(((arc.struct.IntSet)container).contains(u.id)){
+                        ((arc.struct.IntSet)container).remove(u.id);
+                        changed = true;
+                    }
+                }else if(container instanceof arc.struct.IntSeq){
+                    if(((arc.struct.IntSeq)container).removeValue(u.id)){
+                        changed = true;
+                    }
+                }else if(container instanceof arc.struct.FloatSeq){
+                    if(zeroAll){
+                        ((arc.struct.FloatSeq)container).clear();
+                        changed = true;
+                    }
+                }else if(container instanceof arc.struct.Seq){
+                    arc.struct.Seq seq = (arc.struct.Seq)container;
+                    for(int i = seq.size - 1; i >= 0; i--){
+                        Object e = seq.get(i);
+                        if(e == u || holderUnit(e) == u){
+                            seq.remove(i);
+                            changed = true;
+                        }
+                    }
+                }else if(container instanceof arc.struct.ObjectSet){
+                    java.util.ArrayList<Object> items = new java.util.ArrayList<>();
+                    for(Object e : (arc.struct.ObjectSet)container) items.add(e);
+                    for(Object e : items){
+                        if(e == u || holderUnit(e) == u){
+                            ((arc.struct.ObjectSet)container).remove(e);
+                            changed = true;
+                        }
+                    }
+                }else if(container instanceof java.util.Collection){
+                    java.util.ArrayList<Object> items = new java.util.ArrayList<>((java.util.Collection)container);
+                    for(Object e : items){
+                        if(e == u || holderUnit(e) == u){
+                            ((java.util.Collection)container).remove(e);
+                            changed = true;
+                        }
                     }
                 }
             }catch(Throwable ignored){
@@ -1807,158 +1848,208 @@ public class EndGameTurret extends PowerTurret {
             return String.valueOf(u.id).equals(String.valueOf(key));
         }
 
-        // ================= 持续施压 =================
+        // ================= 短期黑名单 =================
 
-        /** 持续施压: 上次被回溯拉回来的单位, 按固定节拍重新判定。 */
+        /** 持续施压计时器: 每 8 帧检查一次黑名单。 */
         protected int suppressTime = timers++;
 
-        /** 待持续施压的单位 → 剩余帧数 (有数量上限)。 */
-        protected final arc.struct.ObjectFloatMap<Unit> suppressedUnits = new arc.struct.ObjectFloatMap<>();
+        /** 单位 id → 剩余压制帧数 (有数量上限)。 */
+        protected final arc.struct.IntFloatMap suppressedIds = new arc.struct.IntFloatMap();
 
-        protected final Seq<Unit> suppressScratch = new Seq<>();
+        protected final IntSeq suppressScratch = new IntSeq();
 
-        protected static final int maxSuppressed = 64;
+        /** 轮转游标: 每轮检查 16 个, 保证 256 个名额都能被轮到。 */
+        protected int suppressCursor = 0;
+
+        protected static final int maxSuppressed = 256;
         protected static final float suppressFrames = 600f;
 
         protected void registerSuppression(Unit u){
             if(u == null) return;
-            // 已在施压列表中 → 不重置计时, 保证一定会到期回收
-            if(suppressedUnits.containsKey(u)) return;
-            if(suppressedUnits.size >= maxSuppressed) return;
-            suppressedUnits.put(u, suppressFrames);
+            // 原版单位没有外部复活逻辑, 不占黑名单名额
+            if(u.getClass().getName().startsWith("mindustry.")) return;
+            if(suppressedIds.size >= maxSuppressed && !suppressedIds.containsKey(u.id)) return;
+            suppressedIds.put(u.id, suppressFrames);
         }
 
-        /** 每 8 帧一次, 对登记单位先廉价再升级地重新施压; 到期或真正消失后移除。 */
+        /**
+         * 每 8 帧一次: 按 id 查找黑名单单位。
+         *
+         * <p>如果外部逻辑又把它加回实体组, 这里会重新停止控制器、清除状态并移除,
+         * 同时把计时重置; 只要对方持续复活, 压制就不会过期。真正消失的单位会在
+         * 600 帧后自动出表。</p>
+         */
         protected void suppressTick(){
-            if(suppressedUnits.isEmpty()) return;
+            if(suppressedIds.size == 0) return;
 
             suppressScratch.clear();
-            for(Unit u : suppressedUnits.keys()){
-                if(u != null) suppressScratch.add(u);
+            IntSeq ids = suppressedIds.keys().toArray();
+            for(int i = 0; i < ids.size && i < maxSuppressed; i++){
+                suppressScratch.add(ids.get(i));
             }
 
-            int limit = Math.min(suppressScratch.size, 16);
-            for(int i = 0; i < limit; i++){
-                Unit u = suppressScratch.get(i);
-                float left = suppressedUnits.get(u, 0f) - 8f;
+            int total = suppressScratch.size;
+            int limit = Math.min(total, 16);
+            if(limit <= 0){
+                suppressScratch.clear();
+                return;
+            }
 
-                if(u == null || u.dead() || left <= 0f){
-                    suppressedUnits.remove(u, 0f);
+            for(int k = 0; k < limit; k++){
+                int index = (suppressCursor + k) % total;
+                int id = suppressScratch.get(index);
+                float left = suppressedIds.get(id);
+
+                Unit u = null;
+                try{
+                    u = Groups.unit.getByID(id);
+                }catch(Throwable ignored){
+                }
+
+                if(u == null || !u.isAdded()){
+                    if(left <= 8f) suppressedIds.remove(id, 0f);
+                    else suppressedIds.put(id, left - 8f);
                     continue;
                 }
-                if(!u.isAdded()){
-                    suppressedUnits.put(u, left);
-                    continue;
-                }
 
-                suppressedUnits.put(u, left);
+                // 又被加回来了: 重置计时, 持续压制
+                suppressedIds.put(id, suppressFrames);
 
+                stopUnit(u);
+                wipeHiddenState(u);
                 if(killDirect(u)) continue;
                 zzw.util.ReviveSeal.seal(u);
                 if(killDirect(u)) continue;
                 annihilateStubbornUnit(u);
             }
+            suppressCursor = (suppressCursor + limit) % total;
             suppressScratch.clear();
         }
 
-        /** ★ 消沉式长矛贯穿: 直接写入 {@code maxHealth + 1000} 的伤害 (移植 EndDespondencyWeapon)。 */
-        protected void applyDespondencySpear(Unit u){
+        /** 注入过量伤害: maxHealth + 1000, 再分 5 段补写 maxHealth/5。 */
+        protected void applyOverkillDamage(Unit u){
             try{
-                u.health -= u.maxHealth() + 1000f;
+                float max = u.maxHealth();
+                u.health -= max + 1000f;
+                float chunk = max / 5f;
+                for(int i = 0; i < 5; i++){
+                    u.health -= chunk;
+                }
             }catch(Throwable ignored){
             }
         }
 
-        /** ★ 共鸣式黑洞坍缩: 分 5 段写入 {@code maxHealth/5} 的伤害 (移植 BlackHoleAttack)。 */
-        protected void applyEmpathyCollapse(Unit u){
-            float chunk = u.maxHealth() / 5f;
-            for(int i = 0; i < 5; i++){
+        // ================= 幽灵单位巡检 =================
+
+        /** 低频巡检计时器 (每 60 帧一次)。 */
+        protected int ghostTime = timers++;
+
+        /** 巡检抓取缓冲 (避免在 Groups.unit 迭代中直接移除)。 */
+        protected final Seq<Unit> ghostScratch = new Seq<>();
+
+        protected static final float ghostScanInterval = 60f;
+        protected static final int maxGhostsPerScan = 8;
+
+        /**
+         * 低频巡检: 血量已空却仍在实体组里的敌方单位, 按"停控制器/清武器 →
+         * 清隐藏状态 → 摘除"的同一流程清掉。
+         */
+        protected void ghostTick(){
+            if(!timer(ghostTime, ghostScanInterval)) return;
+
+            ghostScratch.clear();
+            try{
+                for(Unit u : Groups.unit){
+                    if(u == null || !u.isAdded() || u.team == team) continue;
+                    boolean empty;
+                    try{
+                        empty = u.health <= 0f || u.dead;
+                    }catch(Throwable ignored){
+                        empty = true;
+                    }
+                    if(!empty) continue;
+                    ghostScratch.add(u);
+                    if(ghostScratch.size >= maxGhostsPerScan) break;
+                }
+            }catch(Throwable ignored){
+            }
+
+            for(Unit u : ghostScratch){
                 try{
-                    u.health -= chunk;
+                    stopUnit(u);
+                    wipeHiddenState(u);
+                    killDirect(u);
+                    hardRemove(u);
+                    registerSuppression(u);
                 }catch(Throwable ignored){
                 }
             }
+            ghostScratch.clear();
         }
 
-        /** 关掉 FlameOut 的 "共鸣复活" 总开关 (EmpathyDamage.activeAdd)。 */
-        protected Boolean disableExternalRevive(Class<?> registry){
-            if(registry == null) return null;
-            try{
-                java.lang.reflect.Field f = findField(registry, "activeAdd");
-                if(f == null) return null;
-                boolean old = f.getBoolean(null);
-                f.setBoolean(null, false);
-                return old;
-            }catch(Throwable ignored){
+        /** 空控制器: 不移动、不开火、不参与 AI。 */
+        protected static final UnitController idleController = new UnitController(){
+            @Override
+            public void unit(Unit unit){
+            }
+
+            @Override
+            public Unit unit(){
                 return null;
             }
-        }
-
-        /** 还原 {@link #disableExternalRevive} 关掉的开关。 */
-        protected void restoreExternalRevive(Class<?> registry, Boolean old){
-            if(registry == null || old == null) return;
-            try{
-                java.lang.reflect.Field f = findField(registry, "activeAdd");
-                if(f != null) f.setBoolean(null, old);
-            }catch(Throwable ignored){
-            }
-        }
+        };
 
         /**
-         * ★ 关闭 FlameOut 共鸣的 "5 分钟后自动重生" 总开关 (FlameSettings.empathyRespawn)。
+         * 停掉单位的控制器与全部武器状态。
          *
-         * <p>共鸣即使被彻底移除, EmpathyDamage.update() 里仍会在
-         * {@code spawner.shouldSpawn && FlameSettings.empathyRespawn} 时把 Boss 重新刷回来。
-         * 只关 activeAdd 不够, 必须同时关这个全局开关。</p>
+         * <p>先把控制器换成空控制器, 再清空每个 WeaponMount 的装填、蓄力、热量、
+         * 开火标记与当前弹体, 最后把速度归零。这样即使外部逻辑仍在 update 它,
+         * 它也不会再瞄准、开火或移动。</p>
          */
-        protected Boolean disableFlameRespawn(Unit u){
-            Class<?> settings = findModClassCached(u, "flame.FlameSettings");
-            if(settings == null) return null;
-            try{
-                java.lang.reflect.Field f = findField(settings, "empathyRespawn");
-                if(f == null || f.getType() != boolean.class) return null;
-                boolean old = f.getBoolean(null);
-                f.setBoolean(null, false);
-                return old;
-            }catch(Throwable ignored){
-                return null;
-            }
-        }
+        protected void stopUnit(Unit u){
+            if(u == null) return;
 
-        /** 还原 {@link #disableFlameRespawn} 关掉的开关。 */
-        protected void restoreFlameRespawn(Unit u, Boolean old){
-            if(old == null) return;
-            Class<?> settings = findModClassCached(u, "flame.FlameSettings");
-            if(settings == null) return;
             try{
-                java.lang.reflect.Field f = findField(settings, "empathyRespawn");
-                if(f != null) f.setBoolean(null, old);
+                u.controller(idleController);
             }catch(Throwable ignored){
             }
-        }
 
-        /**
-         * ★ 清空共鸣的复活生成器 (EmpathyDamage.spawner)。
-         *
-         * <p>把 spawner 的 active/shouldSpawn/spawned/disabled 全部压成 "不再生成",
-         * 即使全局开关被其它代码重新打开也不会把 Boss 刷回来。</p>
-         */
-        protected void neutralizeReviveSpawner(Class<?> registry){
             try{
-                java.lang.reflect.Field f = findField(registry, "spawner");
-                if(f == null) return;
-                Object sp = f.get(null);
-                if(sp == null) return;
-                setObjField(sp, "active", 0f);
-                setObjField(sp, "shouldSpawn", 0f);
-                setObjField(sp, "disabled", 1f);
-                setObjField(sp, "spawned", 1f);
-                setObjField(sp, "health", -1f);
+                if(u.mounts != null){
+                    for(mindustry.entities.units.WeaponMount m : u.mounts){
+                        if(m == null) continue;
+                        m.reload = 0f;
+                        m.heat = 0f;
+                        m.charging = false;
+                        m.charge = 0f;
+                        m.warmup = 0f;
+                        m.smoothReload = 0f;
+                        m.shoot = false;
+                        m.allowShootEffects = false;
+                        m.target = null;
+                        if(m.bullet != null){
+                            try{
+                                m.bullet.remove();
+                            }catch(Throwable ignored){
+                            }
+                            m.bullet = null;
+                        }
+                    }
+                }
+            }catch(Throwable ignored){
+            }
+
+            try{
+                u.isShooting = false;
+            }catch(Throwable ignored){
+            }
+            try{
+                u.vel.setZero();
             }catch(Throwable ignored){
             }
         }
 
-        /** 反射清除各类单位用来 "防秒杀" 的私有字段。 */
+        /** 清除常见的防秒杀/死亡拒绝字段 (通用字段名, 不区分模组)。 */
         protected void clearProtectionFields(Unit u){
             Class<?> clazz = u.getClass();
             setUnitField(u, clazz, "lastHealth", 0f);
@@ -1970,45 +2061,6 @@ public class EndGameTurret extends PowerTurret {
             setUnitField(u, clazz, "invFrames", 0f);
             // trueMaxHealth 压到 1 而不是 0: 保持 health/maxHealth 比例可计算, 避免除零 NaN
             setUnitField(u, clazz, "trueMaxHealth", 1f);
-            // ★ 本项目 End 单位的血量台账在嵌套对象里 (antiCheat / ac), 不在单位本身
-            clearLedgerObjects(u);
-        }
-
-        /**
-         * ★ 清除嵌套血量台账 (antiCheat / ac)。
-         *
-         * <p>EndInvisibleUnit 的血量台账是 {@code antiCheat.lastHealth} (AntiCheatBase),
-         * ThalassophobiaUnit 是 {@code ac + trueHealth}; 原来只清单位自身字段时,
-         * 这些台账仍有余额 → kill() 里的 denyDeath() 直接把血量回满 → "秒杀后复活"。</p>
-         */
-        protected void clearLedgerObjects(Unit u){
-            Class<?> clazz = u.getClass();
-            for(String name : new String[]{"antiCheat", "ac"}){
-                try{
-                    java.lang.reflect.Field f = findField(clazz, name);
-                    if(f == null || f.getType().isPrimitive()) continue;
-                    Object o = f.get(u);
-                    if(o == null) continue;
-                    setObjField(o, "lastHealth", 0f);
-                    setObjField(o, "trueHealth", 0f);
-                    setObjField(o, "immunity", 1f);
-                    // invTime 拉高 → 跳过 AntiCheatBase 的 30 tick 无敌帧门
-                    setObjField(o, "invTime", 9999f);
-                    setObjField(o, "resist", 0f);
-                }catch(Throwable ignored){
-                }
-            }
-        }
-
-        /** 把对象上指定名字的 float/boolean 字段设为给定值 (找不到时静默跳过)。 */
-        protected void setObjField(Object o, String name, float value){
-            try{
-                java.lang.reflect.Field f = findField(o.getClass(), name);
-                if(f == null) return;
-                if(f.getType() == float.class) f.setFloat(o, value);
-                else if(f.getType() == boolean.class) f.setBoolean(o, value != 0f);
-            }catch(Throwable ignored){
-            }
         }
 
         /** 把单位身上指定名字的 float 字段设为给定值 (找不到/不可写时静默跳过)。 */
@@ -2025,99 +2077,6 @@ public class EndGameTurret extends PowerTurret {
             try{
                 java.lang.reflect.Field f = findField(clazz, name);
                 if(f != null && f.getType() == boolean.class) f.setBoolean(u, value);
-            }catch(Throwable ignored){
-            }
-        }
-
-        /** 读取单位身上指定名字的字段值 (找不到时返回 null)。 */
-        protected Object getUnitField(Unit u, Class<?> clazz, String name){
-            try{
-                java.lang.reflect.Field f = findField(clazz, name);
-                return f == null ? null : f.get(u);
-            }catch(Throwable ignored){
-                return null;
-            }
-        }
-
-        /** 通过目标单位自己的类加载器查找其它模组的类 (找不到返回 null)。 */
-        protected Class<?> findModClass(Unit u, String name){
-            try{
-                return Class.forName(name, false, u.getClass().getClassLoader());
-            }catch(Throwable ignored){
-            }
-            try{
-                return Class.forName(name);
-            }catch(Throwable ignored){
-            }
-            return null;
-        }
-
-        /**
-         * 打穿模组的 "独立血量池" (FlameOut 共鸣/消沉等)。
-         *
-         * <p>数组字段只在确认目标确实是这类单位 (存在 {@code trueController}
-         * 特征字段) 时才处理, 避免误伤其它模组中同名的无关字段。</p>
-         */
-        protected void breakExternalTrueHealth(Unit u){
-            Class<?> clazz = u.getClass();
-            setUnitField(u, clazz, "trueHealth", 0f);
-
-            if(findField(clazz, "trueController") == null) return;
-
-            Object dObj = getUnitField(u, clazz, "d");
-            if(dObj instanceof float[]){
-                float[] d = (float[])dObj;
-                if(d.length > 0) d[0] = 0f;
-                if(d.length > 1) d[1] = 1f;
-            }
-
-            Object d2Obj = getUnitField(u, clazz, "d2");
-            if(d2Obj instanceof boolean[]){
-                boolean[] d2 = (boolean[])d2Obj;
-                if(d2.length > 0) d2[0] = true;
-            }
-
-            setUnitBoolField(u, clazz, "decoy", true);
-        }
-
-        /** 把目标单位从 FlameOut 的复活注册表里摘除。 */
-        protected void purgeReviveRegistry(Class<?> registry, Unit u){
-            purgeSeqField(registry, "units", u);
-            purgeSeqField(registry, "excludeSeq", u);
-            purgeSeqField(registry, "queueExcludeRemoval", u);
-            purgeSeqField(registry, "excludeReAdd", u);
-
-            removeIntKeyField(registry, "empathyMap", u.id);
-            removeIntKeyField(registry, "exclude", u.id);
-            removeIntKeyField(registry, "excludeTime", u.id);
-        }
-
-        /** 从静态 {@link Seq} 字段中移除所有指向目标单位的元素。 */
-        protected void purgeSeqField(Class<?> registry, String name, Unit u){
-            try{
-                java.lang.reflect.Field f = findField(registry, name);
-                if(f == null) return;
-                Object value = f.get(null);
-                if(!(value instanceof Seq)) return;
-                Seq<Object> raw = (Seq<Object>)value;
-                for(int i = raw.size - 1; i >= 0; i--){
-                    Object e = raw.get(i);
-                    if(e == u || holderUnit(e) == u){
-                        raw.remove(i);
-                    }
-                }
-            }catch(Throwable ignored){
-            }
-        }
-
-        /** 从静态 int 键容器 (IntMap / IntSet / IntIntMap) 中移除目标单位的 id。 */
-        protected void removeIntKeyField(Class<?> registry, String name, int id){
-            try{
-                java.lang.reflect.Field f = findField(registry, name);
-                if(f == null) return;
-                Object value = f.get(null);
-                if(value == null) return;
-                value.getClass().getMethod("remove", int.class).invoke(value, id);
             }catch(Throwable ignored){
             }
         }
@@ -2193,16 +2152,6 @@ public class EndGameTurret extends PowerTurret {
                     break;
                 }
             }
-            cache.put(name, found);
-            return found;
-        }
-
-        /** ★ 按单位类缓存的跨模组类查找 (Class.forName 开销大, 每个单位类只查一次)。 */
-        Class<?> findModClassCached(Unit u, String name){
-            Class<?> clazz = u.getClass();
-            Map<String, Class<?>> cache = modClassCache.computeIfAbsent(clazz, c -> new HashMap<>());
-            if(cache.containsKey(name)) return cache.get(name);
-            Class<?> found = findModClass(u, name);
             cache.put(name, found);
             return found;
         }
