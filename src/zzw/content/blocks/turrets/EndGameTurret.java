@@ -1281,52 +1281,380 @@ public class EndGameTurret extends PowerTurret {
         }
 
         /**
-         * ★ 湮灭单位 —— 分级升级链, 保证任何单位都能被真正消灭, 同时把开销压到最低。
+         * ★ 湮灭单位 —— 50 层兜底阶梯, 保证任何写法都能被真正消灭。
          *
-         * <p>层级顺序即优先级, 只有前一层完全失效才会进入下一层:</p>
-         * <ol>
-         *   <li><b>第零层 (通用状态清除)</b>: 先停掉控制器与全部武器状态, 再沿目标单位的
-         *       类继承链把隐藏血量台账、映射表、数组、计数器等状态归零或清空。
-         *       不依赖任何模组名或单位名;</li>
-         *   <li><b>第一层 (极低成本)</b>: 血量归零 + 引擎 {@code kill → destroy → remove}。
-         *       原版单位、绝大多数模组单位都在这一层就消失;</li>
-         *   <li><b>第二层 (低成本)</b>: 打上复活封印 {@link zzw.util.ReviveSeal} 后再走一次
-         *       击杀链 —— 覆盖"会检查血量台账复活"的单位;</li>
-         *   <li><b>第三层 (高成本, 反射)</b>: 只在单位仍然存活/仍在实体组里时启用 ——
-         *       再次停止控制器、清除继承链状态、清空防秒杀字段、注入过量伤害,
-         *       最后从实体组硬摘除, 并把单位 id 挂进短期黑名单,
-         *       防止外部逻辑再次把它加回实体组。</li>
-         * </ol>
+         * <p>阶梯按"代价从低到高"排列, 每执行一层就检查一次单位是否已经消失;
+         * 一旦消失立即返回, 因此普通单位只走最前面几层, 不会掉帧。只有前一层
+         * 完全失效时, 才会进入后面的反射/全表扫描/延迟兜底层。</p>
          *
-         * <p>另外两条设计约束保持不变: 不写 NaN 坐标 (会扩散到特效/索敌/统计),
-         * 不手工拆解实体 (kill/destroy/remove 自带幂等守卫, 队伍计数不会被重复扣减)。</p>
+         * <p>层级概要:</p>
+         * <ul>
+         *   <li><b>L01–L09 高频廉价层</b>: 停控制器/武器/速度、血量/护盾/护甲/状态清零、
+         *       引擎击杀链 —— 覆盖原版与绝大多数模组单位;</li>
+         *   <li><b>L10–L16 反射状态层</b>: 类继承链隐藏血量清理、防秒杀字段、过量伤害、
+         *       复活封印 —— 覆盖隐藏血量/死亡拒绝/快照复活;</li>
+         *   <li><b>L17–L22 静态台账层</b>: 单位类、单位类型类、外部类、内容类的静态映射表
+         *       按单位 id 清零 —— 覆盖把血量存在全局静态表里的写法;</li>
+         *   <li><b>L23–L32 实体组层</b>: 硬摘除、逐个实体组移除、强制清理组内数组/索引、
+         *       清除单位遗留子弹、全组扫描 —— 覆盖"remove 被重写但不真正移除"的写法;</li>
+         *   <li><b>L33–L35 复查层</b>: 再扫一次父类静态状态与全组;</li>
+         *   <li><b>L36–L45 延迟兜底层</b>: 在 0/1/2/4/8/16/32/60/120/300 tick 各复查一次,
+         *       覆盖"死亡后下一帧又被加回来"的写法;</li>
+         *   <li><b>L46–L50 收尾层</b>: 短期黑名单、再次强制摘除、最终硬移除。</li>
+         * </ul>
+         *
+         * <p>全程不包含任何模组名或单位名。</p>
          *
          * @param u 要湮灭的单位
          */
         void annihilateUnit(Unit u){
             if(u == null) return;
 
-            // ★ 第零层: 先停控制器和武器, 再清隐藏状态。
-            //   必须在任何伤害/击杀之前完成, 否则对方的 AI/开火逻辑仍会在死亡后继续跑。
-            stopUnit(u);
-            wipeHiddenState(u);
+            for(int i = 0; i < killLayers.size; i++){
+                try{
+                    killLayers.get(i).run(this, u);
+                }catch(Throwable ignored){
+                }
 
-            // ★ 第一层: 廉价击杀
-            if(killDirect(u)){
-                // 模组单位可能被外部逻辑重新加回实体组, 先挂进短期黑名单
-                registerSuppression(u);
-                return;
+                if(unitGone(u)){
+                    // 模组单位可能被外部逻辑重新加回实体组, 先挂进短期黑名单
+                    registerSuppression(u);
+                    return;
+                }
             }
 
-            // ★ 第二层: 复活封印后重试
-            zzw.util.ReviveSeal.seal(u);
-            if(killDirect(u)){
-                registerSuppression(u);
-                return;
+            // 50 层仍未消失: 最终再硬移除一次
+            finalizeKill(u);
+        }
+
+        /** 单层清理动作。 */
+        @FunctionalInterface
+        protected interface KillLayer{
+            void run(EndGameTurretBuild build, Unit unit);
+        }
+
+        /** 50 层兜底阶梯。前面的层便宜, 后面的层只在前面失败时才执行。 */
+        protected static final Seq<KillLayer> killLayers = new Seq<>();
+
+        static{
+            // ===== L01–L09: 高频廉价层 =====
+            killLayers.add((b, u) -> b.stopController(u));                                  // L01 停 AI 控制器
+            killLayers.add((b, u) -> b.clearMounts(u));                                     // L02 清空所有武器状态
+            killLayers.add((b, u) -> b.stopMotion(u));                                      // L03 速度归零
+            killLayers.add((b, u) -> u.health = 0f);                                        // L04 血量归零
+            killLayers.add((b, u) -> u.shield = 0f);                                        // L05 护盾归零
+            killLayers.add((b, u) -> u.armor = 0f);                                         // L06 护甲归零
+            killLayers.add((b, u) -> u.clearStatuses());                                    // L07 清空状态效果
+            killLayers.add((b, u) -> u.armorOverride = 0f);                                 // L08 护甲覆盖归零
+            killLayers.add((b, u) -> b.killDirect(u));                                      // L09 引擎击杀链
+
+            // ===== L10–L17: 死亡标记 + 反射状态层 =====
+            killLayers.add((b, u) -> u.dead = true);                                        // L10 死亡标记
+            killLayers.add((b, u) -> b.wipeHiddenState(u));                                 // L11 清隐藏血量/映射/计数器
+            killLayers.add((b, u) -> b.clearProtectionFields(u));                           // L12 清防秒杀字段
+            killLayers.add((b, u) -> b.applyOverkillDamage(u));                             // L13 注入过量伤害
+            killLayers.add((b, u) -> b.purgeExternalHealthPools(u));                        // L14 清外部血量容器
+            killLayers.add((b, u) -> b.killDirect(u));                                      // L15 再走一次击杀链
+            killLayers.add((b, u) -> zzw.util.ReviveSeal.seal(u));                          // L16 打复活封印
+            killLayers.add((b, u) -> b.killDirect(u));                                      // L17 封印后再击杀
+
+            // ===== L18–L23: 静态台账层 =====
+            killLayers.add((b, u) -> b.wipeStaticState(u.getClass(), u));                   // L18 单位类静态台账
+            killLayers.add((b, u) -> b.wipeStaticState(u.type.getClass(), u));              // L19 单位类型类静态台账
+            killLayers.add((b, u) -> b.wipeEnclosingStatic(u.getClass(), u));               // L20 单位的外部类
+            killLayers.add((b, u) -> b.wipeEnclosingStatic(u.type.getClass(), u));          // L21 类型的外部类
+            killLayers.add((b, u) -> b.wipeContentStatic(u));                               // L22 全部内容类静态台账
+            killLayers.add((b, u) -> b.wipeControllerStatic(u));                            // L23 控制器类静态台账
+
+            // ===== L24–L33: 实体组层 =====
+            killLayers.add((b, u) -> b.hardRemove(u));                                      // L24 硬摘除
+            killLayers.add((b, u) -> b.removeFromGroup(Groups.unit, u));                    // L25 单位组
+            killLayers.add((b, u) -> b.removeFromGroup(Groups.all, u));                     // L26 全实体组
+            killLayers.add((b, u) -> b.removeFromGroup(Groups.draw, u));                    // L27 绘制组
+            killLayers.add((b, u) -> b.forceGroupInternals(u));                             // L28 强制清组内数组/索引
+            killLayers.add((b, u) -> b.removeOwnedBullets(u));                              // L29 清除遗留子弹
+            killLayers.add((b, u) -> b.removeFromAllGroups(u));                             // L30 反射遍历所有实体组
+            killLayers.add((b, u) -> b.scanAllGroup(u));                                    // L31 全组扫描
+            killLayers.add((b, u) -> b.scanUnitGroup(u));                                   // L32 单位组扫描
+            killLayers.add((b, u) -> b.scanDrawGroup(u));                                   // L33 绘制组扫描
+
+            // ===== L34–L36: 复查层 =====
+            killLayers.add((b, u) -> b.wipeStaticState(u.getClass().getSuperclass(), u));   // L34 父类静态台账
+            killLayers.add((b, u) -> b.wipeEnclosingStatic(
+                u.type == null ? null : u.type.getClass().getEnclosingClass(), u));         // L35 类型外部类(空值安全)
+            killLayers.add((b, u) -> b.scanAllGroup(u));                                    // L36 再扫一次全组
+
+            // ===== L37–L46: 延迟兜底层 =====
+            killLayers.add((b, u) -> b.scheduleClean(u, 0f));                               // L37 下一 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 1f));                               // L38 1 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 2f));                               // L39 2 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 4f));                               // L40 4 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 8f));                               // L41 8 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 16f));                              // L42 16 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 32f));                              // L43 32 tick
+            killLayers.add((b, u) -> b.scheduleClean(u, 60f));                              // L44 1 秒
+            killLayers.add((b, u) -> b.scheduleClean(u, 120f));                             // L45 2 秒
+            killLayers.add((b, u) -> b.scheduleClean(u, 300f));                             // L46 5 秒
+
+            // ===== L47–L50: 收尾层 =====
+            killLayers.add((b, u) -> b.registerSuppression(u));                             // L47 短期黑名单
+            killLayers.add((b, u) -> b.forceGroupInternals(u));                             // L48 再清组内核
+            killLayers.add((b, u) -> b.removeFromAllGroups(u));                             // L49 再扫全部实体组
+            killLayers.add((b, u) -> b.finalizeKill(u));                                    // L50 最终收尾
+        }
+
+        /** 单位是否仍然存在于实体组 / 仍标记为已加入。 */
+        protected boolean unitGone(Unit u){
+            if(u == null) return true;
+            try{
+                if(Groups.unit.getByID(u.id) == u) return false;
+                if(Groups.all.getByID(u.id) == u) return false;
+            }catch(Throwable ignored){
+            }
+            try{
+                return !u.isAdded();
+            }catch(Throwable ignored){
+                return true;
+            }
+        }
+
+        /** 扫描指定类的全部静态字段, 把以该单位 id / 实例为键的台账清零。 */
+        protected void wipeStaticState(Class<?> clazz, Unit u){
+            if(clazz == null || u == null) return;
+            try{
+                for(Field f : allFields(clazz)){
+                    if(f.isSynthetic()) continue;
+                    if(!java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+
+                    // 静态血量标量 (例如全局 hp 计数器) 直接归零
+                    if(f.getType().isPrimitive()){
+                        String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+                        if((f.getType() == float.class || f.getType() == double.class
+                            || f.getType() == int.class || f.getType() == long.class)
+                            && healthName.matcher(n).matches() && !n.contains("max")){
+                            setPrimitive(f, null, 0);
+                        }
+                        continue;
+                    }
+
+                    Object value = f.get(null);
+                    if(value == null) continue;
+                    // 静态数值数组可能是全局常量表, 不动
+                    if(value.getClass().isArray()) continue;
+                    zeroUnitEntries(value, u, false);
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 扫描外部类 (匿名类/局部类的 enclosing class) 的静态台账。 */
+        protected void wipeEnclosingStatic(Class<?> clazz, Unit u){
+            if(clazz == null || u == null) return;
+            try{
+                wipeStaticState(clazz.getEnclosingClass(), u);
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 扫描全部内容类 (单位类型等) 的静态台账。 */
+        protected void wipeContentStatic(Unit u){
+            if(u == null) return;
+            try{
+                for(mindustry.type.UnitType type : Vars.content.units()){
+                    if(type == null) continue;
+                    wipeStaticState(type.getClass(), u);
+                    wipeEnclosingStatic(type.getClass(), u);
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 扫描控制器类的静态台账。 */
+        protected void wipeControllerStatic(Unit u){
+            if(u == null) return;
+            try{
+                UnitController c = u.controller();
+                if(c != null) wipeStaticState(c.getClass(), u);
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 从单个实体组移除单位 (普通层)。 */
+        protected void removeFromGroup(mindustry.entities.EntityGroup group, Unit u){
+            if(group == null || u == null) return;
+            try{
+                group.remove(u);
+            }catch(Throwable ignored){
+            }
+            try{
+                group.removeByID(u.id);
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 从实体组移除单位, 并强制清理内部 array / map 中残留的引用。 */
+        protected void forceGroupRemove(mindustry.entities.EntityGroup group, Unit u){
+            if(group == null || u == null) return;
+            removeFromGroup(group, u);
+
+            // 组内 array (真正的迭代来源)
+            try{
+                Field arrayField = findField(group.getClass(), "array");
+                if(arrayField != null){
+                    Object arr = arrayField.get(group);
+                    if(arr instanceof Seq){
+                        Seq seq = (Seq)arr;
+                        for(int i = seq.size - 1; i >= 0; i--){
+                            Object e = seq.get(i);
+                            if(e == u || (e instanceof Entityc && ((Entityc)e).id() == u.id)){
+                                seq.remove(i);
+                            }
+                        }
+                    }
+                }
+            }catch(Throwable ignored){
             }
 
-            // ★ 第三层: 反射拆解 (只有打不死的单位才会走到这里)
-            annihilateStubbornUnit(u);
+            // 组内 id → 实体映射
+            try{
+                Field mapField = findField(group.getClass(), "map");
+                if(mapField != null){
+                    Object map = mapField.get(group);
+                    if(map instanceof arc.struct.IntMap){
+                        ((arc.struct.IntMap)map).remove(u.id);
+                    }
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 强制清理 unit / all / draw 三个核心组的内部引用。 */
+        protected void forceGroupInternals(Unit u){
+            forceGroupRemove(Groups.unit, u);
+            forceGroupRemove(Groups.all, u);
+            forceGroupRemove(Groups.draw, u);
+        }
+
+        /** 反射遍历 Groups 的全部 EntityGroup 字段并逐个移除。 */
+        protected void removeFromAllGroups(Unit u){
+            if(u == null) return;
+            try{
+                for(Field f : Groups.class.getFields()){
+                    if(!java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    if(!mindustry.entities.EntityGroup.class.isAssignableFrom(f.getType())) continue;
+                    Object group = f.get(null);
+                    if(group instanceof mindustry.entities.EntityGroup){
+                        forceGroupRemove((mindustry.entities.EntityGroup)group, u);
+                    }
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 扫描 Groups.all, 按实例/id 摘除同 id 的残留实体。 */
+        protected void scanAllGroup(Unit u){
+            if(u == null) return;
+            try{
+                for(Entityc e : Groups.all.copy()){
+                    if(e == null) continue;
+                    boolean match;
+                    try{
+                        match = e == u || e.id() == u.id;
+                    }catch(Throwable ignored){
+                        match = e == u;
+                    }
+                    if(!match) continue;
+                    try{
+                        e.remove();
+                    }catch(Throwable ignored){
+                    }
+                    if(e instanceof Unit){
+                        forceGroupRemove(Groups.unit, (Unit)e);
+                    }
+                    forceGroupRemove(Groups.all, u);
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 扫描 Groups.unit, 摘除同 id 的残留单位。 */
+        protected void scanUnitGroup(Unit u){
+            if(u == null) return;
+            try{
+                for(Unit e : Groups.unit.copy()){
+                    if(e != null && (e == u || e.id == u.id)){
+                        forceGroupRemove(Groups.unit, e);
+                    }
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 扫描 Groups.draw, 摘除同 id 的残留单位。 */
+        protected void scanDrawGroup(Unit u){
+            if(u == null) return;
+            try{
+                for(Drawc e : Groups.draw.copy()){
+                    if(e instanceof Unit && (e == u || ((Unit)e).id == u.id)){
+                        forceGroupRemove(Groups.draw, (Unit)e);
+                    }
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 清除该单位发射/持有的全部子弹。 */
+        protected void removeOwnedBullets(Unit u){
+            if(u == null) return;
+            try{
+                for(Bullet b : Groups.bullet.copy()){
+                    if(b == null) continue;
+                    if(b.owner == u || (b.owner != null && b.owner.id() == u.id)){
+                        try{
+                            b.remove();
+                        }catch(Throwable ignored){
+                        }
+                    }
+                }
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 在指定延迟后复查并再清理一次。 */
+        protected void scheduleClean(Unit u, float delay){
+            if(u == null) return;
+            // 同一单位只排一次延迟任务, 避免多只眼睛/多座炮台重复排队
+            if(scheduledClean.contains(u.id)) return;
+            scheduledClean.add(u.id);
+            arc.util.Time.run(300f, () -> scheduledClean.remove(u.id));
+
+            arc.util.Time.run(delay, () -> {
+                try{
+                    deferredClean(u);
+                }catch(Throwable ignored){
+                }
+            });
+        }
+
+        /** 延迟复查使用的简化清理: 不再次进入 50 层, 避免任务爆炸。 */
+        protected void deferredClean(Unit u){
+            if(u == null) return;
+            try{
+                annihilateStubbornUnit(u);
+            }catch(Throwable ignored){
+            }
+        }
+
+        /** 最终收尾: 死亡标记、硬摘除、清组、挂黑名单。 */
+        protected void finalizeKill(Unit u){
+            if(u == null) return;
+            try{
+                u.dead = true;
+            }catch(Throwable ignored){
+            }
+            hardRemove(u);
+            forceGroupInternals(u);
+            registerSuppression(u);
         }
 
         // ================= 通用隐藏状态清除 =================
@@ -1602,6 +1930,7 @@ public class EndGameTurret extends PowerTurret {
                 }catch(Throwable ignored){
                 }
                 hardRemove(u);
+                forceGroupInternals(u);
 
                 // 挂进短期黑名单: 外部逻辑若再次把它加回实体组,
                 // 后续 tick 会重新清理并移除, 直到黑名单到期。
@@ -1856,6 +2185,9 @@ public class EndGameTurret extends PowerTurret {
         /** 单位 id → 剩余压制帧数 (有数量上限)。 */
         protected final arc.struct.IntFloatMap suppressedIds = new arc.struct.IntFloatMap();
 
+        /** 已排过延迟复查的单位 id, 防止重复排队。 */
+        protected final arc.struct.IntSet scheduledClean = new arc.struct.IntSet();
+
         protected final IntSeq suppressScratch = new IntSeq();
 
         /** 轮转游标: 每轮检查 16 个, 保证 256 个名额都能被轮到。 */
@@ -1912,15 +2244,9 @@ public class EndGameTurret extends PowerTurret {
                     continue;
                 }
 
-                // 又被加回来了: 重置计时, 持续压制
+                // 又被加回来了: 重置计时, 走一次完整 50 层阶梯
                 suppressedIds.put(id, suppressFrames);
-
-                stopUnit(u);
-                wipeHiddenState(u);
-                if(killDirect(u)) continue;
-                zzw.util.ReviveSeal.seal(u);
-                if(killDirect(u)) continue;
-                annihilateStubbornUnit(u);
+                annihilateUnit(u);
             }
             suppressCursor = (suppressCursor + limit) % total;
             suppressScratch.clear();
@@ -1976,11 +2302,7 @@ public class EndGameTurret extends PowerTurret {
 
             for(Unit u : ghostScratch){
                 try{
-                    stopUnit(u);
-                    wipeHiddenState(u);
-                    killDirect(u);
-                    hardRemove(u);
-                    registerSuppression(u);
+                    annihilateUnit(u);
                 }catch(Throwable ignored){
                 }
             }
@@ -2007,13 +2329,23 @@ public class EndGameTurret extends PowerTurret {
          * 它也不会再瞄准、开火或移动。</p>
          */
         protected void stopUnit(Unit u){
-            if(u == null) return;
+            stopController(u);
+            clearMounts(u);
+            stopMotion(u);
+        }
 
+        /** 把控制器换成空控制器, 不再更新 AI。 */
+        protected void stopController(Unit u){
+            if(u == null) return;
             try{
                 u.controller(idleController);
             }catch(Throwable ignored){
             }
+        }
 
+        /** 清空全部 WeaponMount 的装填、蓄力、热量、开火标记与当前弹体。 */
+        protected void clearMounts(Unit u){
+            if(u == null) return;
             try{
                 if(u.mounts != null){
                     for(mindustry.entities.units.WeaponMount m : u.mounts){
@@ -2038,11 +2370,15 @@ public class EndGameTurret extends PowerTurret {
                 }
             }catch(Throwable ignored){
             }
-
             try{
                 u.isShooting = false;
             }catch(Throwable ignored){
             }
+        }
+
+        /** 速度归零, 停止位移。 */
+        protected void stopMotion(Unit u){
+            if(u == null) return;
             try{
                 u.vel.setZero();
             }catch(Throwable ignored){
