@@ -235,7 +235,7 @@ public class Z_Turrets {
         apparition = new BoostItemTurret("apparition") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 350, Items.graphite, 380, Items.silicon, 360, Items.plastanium, 200, Items.thorium, 220, Z_Items.umbrium, 370, Items.surgeAlloy, 290));
             size = 5;
-            health = 3975;
+            health = 4300;  // ★ 梯度调整: 3975 → 4300 (dark 5 格基础档)
             range = 42f * tilesize;  // ★ 用户指定: 固定 42 格 (applyRanges 精确校准)
             // ★ PU132 原版: reloadTime=6 + alternate=true + shots=2 + spread=12
             //   → 每次只发 1 颗, 左右炮管交替 (v158 用 ShootAlternate + shots=1 复刻)
@@ -352,7 +352,7 @@ public class Z_Turrets {
         //   - standardThoriumHeavy: damage*1.7, speed*1.3, width*1.32, height*1.32
         ghost = new BarrelsItemTurret("ghost") {{
             size = 8;
-            health = 9750;
+            health = 11500;  // ★ 梯度调整: 9750 → 11500 (dark 8 格档)
             range = 52f * tilesize;  // ★ 用户指定: 固定 52 格
             reload = 8.5f;  // ★ 用户调整: 射速微加 (原 9f)
             coolantMultiplier = 0.5f;
@@ -466,7 +466,7 @@ public class Z_Turrets {
         //   - standardThoriumMassive: damage*1.8, speed*1.3, width*1.34, height*1.34, lifetime*1.1
         banshee = new BarrelsItemTurret("banshee") {{
             size = 12;
-            health = 22000;
+            health = 28000;  // ★ 梯度调整: 22000 → 28000 (dark 12 格档)
             // ★ 用户调整回归原版写法: 基础射程恢复 PU_V8 原值 370f, create-terminium 弹
             //   的射程延伸改用原版 {@code BulletType.rangeChange} 机制 (+224f → 594f),
             //   索敌/放置预览/子弹存活时间全套跟随原版 {@code TurretBuild.range()} 与
@@ -612,7 +612,7 @@ public class Z_Turrets {
         // ===== fallout (PU_V8 L451-481, BoostLaserTurret + SparkingContinuousLaserBulletType) =====
         fallout = new BoostLaserTurret("fallout") {{
             size = 5;
-            health = 3975;
+            health = 4300;  // ★ 梯度调整: 3975 → 4300 (dark 5 格基础档)
             range = 215f;
             reload = 110f;
             coolantMultiplier = 0.8f;
@@ -647,7 +647,7 @@ public class Z_Turrets {
         // ===== catastrophe (PU_V8 L483-505, BigLaserTurret + SparkingContinuousLaserBulletType) =====
         catastrophe = new BigLaserTurret("catastrophe") {{
             size = 8;
-            health = 9750;
+            health = 11500;  // ★ 梯度调整: 9750 → 11500 (dark 8 格档)
             range = 300f;
             reload = 190f;
             coolantMultiplier = 0.6f;
@@ -680,7 +680,7 @@ public class Z_Turrets {
         // ===== calamity (PU_V8 L507-529, BigLaserTurret + SparkingContinuousLaserBulletType) =====
         calamity = new BigLaserTurret("calamity") {{
             size = 12;
-            health = 22000;
+            health = 28000;  // ★ 梯度调整: 22000 → 28000 (dark 12 格档)
             range = 420f;
             reload = 320f;
             coolantMultiplier = 0.6f;
@@ -724,7 +724,7 @@ public class Z_Turrets {
         extinction = new BigLaserTurret("extinction") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 3800, Items.lead, 4100, Items.graphite, 3200, Items.titanium, 4200, Items.surgeAlloy, 3800, Items.silicon, 4300, Items.thorium, 2400, Z_Items.darkAlloy, 1700, Z_Items.terminum, 900, Z_Items.terminaAlloy, 500));
             size = 14;
-            health = 29500;
+            health = 38000;  // ★ 梯度调整: 29500 → 38000 (dark 14 格终档)
             range = 520f;
             reload = 380f;
             coolantMultiplier = 0.4f;
@@ -786,7 +786,7 @@ public class Z_Turrets {
             consumePower(4.5f);
             heatColor = Pal.turretHeat;
             loopSound = Sounds.beamLustre;  // ★ 原版 Sounds.respawning, v158 无此音效用 beamLustre 替代
-            shootType = new ContinuousLaserBulletType(16f) {{
+            shootType = new ContinuousLaserBulletType(12f) {{  // ★ 梯度调整: 16 → 12 (T1 基线上限)
                 incendChance = -1f;
                 length = 130f;
                 width = 4f;
@@ -805,8 +805,8 @@ public class Z_Turrets {
         graviton = new LaserTurret("graviton") {{
             requirements(Category.turret, ItemStack.with(Items.lead, 110, Items.graphite, 90, Items.silicon, 70, Z_Items.luminum, 180, Items.titanium, 135));
             size = 3;
-            health = 2780;
-            reload = 150f;
+            health = 3200;  // ★ 梯度调整: 2780 → 3200
+            reload = 140f;  // ★ 梯度调整: 150 → 140 (牵引光束小幅加速)
             recoil = 2f;  // ★ 原版 recoilAmount=2f
             shootCone = 30f;
             range = 230f;
@@ -831,7 +831,7 @@ public class Z_Turrets {
             requirements(Category.turret, ItemStack.with(Items.lead, 110, Items.silicon, 75, Z_Items.luminum, 165, Items.titanium, 125));
             size = 3;
             health = 2540;
-            reload = 60f;
+            reload = 40f;  // ★ 梯度调整: 60 → 40 (T2 输出必须高于 T1 photon)
             range = 170f;
             consumePower(6.6f);
             heatColor = Pal.turretHeat;
@@ -873,8 +873,8 @@ public class Z_Turrets {
         proton = new PowerTurret("proton") {{
             requirements(Category.turret, ItemStack.with(Items.lead, 110, Items.silicon, 75, Z_Items.luminum, 165, Items.titanium, 135));
             size = 4;
-            health = 2540;
-            reload = 60f;
+            health = 3200;  // ★ 梯度调整: 2540 → 3200
+            reload = 50f;  // ★ 梯度调整: 60 → 50
             range = 245f;
             shootCone = 20f;
             heatColor = Pal.turretHeat;
@@ -925,8 +925,8 @@ public class Z_Turrets {
         neutron = new PowerTurret("neutron") {{
             requirements(Category.turret, ItemStack.with(Items.lead, 110, Items.silicon, 75, Z_Items.luminum, 165, Items.titanium, 135));
             size = 4;
-            health = 2520;
-            reload = 10f;
+            health = 3600;  // ★ 梯度调整: 2520 → 3600
+            reload = 9f;  // ★ 梯度调整: 10 → 9
             range = 235f;
             shootCone = 20f;
             heatColor = Pal.turretHeat;
@@ -969,15 +969,15 @@ public class Z_Turrets {
         gluon = new PowerTurret("gluon") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 300, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 110, Z_Items.lightAlloy, 15));
             size = 4;
-            health = 5000;
-            reload = 90f;
+            health = 6500;  // ★ 梯度调整: 5000 → 6500 (T5 能量球)
+            reload = 60f;  // ★ 梯度调整: 90 → 60
             coolantMultiplier = 3f;
             shootCone = 30f;
             range = 480f;  // 统一改为60格显示  // 统一改为50格显示
             heatColor = Pal.turretHeat;
             rotateSpeed = 4.3f;
             recoil = 2f;
-            consumePower(1.9f);
+            consumePower(14f);  // ★ 梯度调整: 1.9 → 14 (4 格长射程炮台耗电过低)
             shootSound = Z_Sounds.gluonShoot;  // ★ 原版 UnitySounds.gluonShoot (light/gluon-shoot.ogg)
             // ★ 使用游戏内置液体强化系统: 水 60/秒 → 120%, 冷冻液 60/秒 → 145%
             coolantMultiplier = 2.5f;
@@ -992,7 +992,7 @@ public class Z_Turrets {
                 width = 16f;
                 height = 16f;
                 // ★ 用户调整: 伤害 60 → 100, 命中/消散时小范围爆炸
-                splashDamage = 60f;
+                splashDamage = 80f;  // ★ 梯度调整: 60 → 80
                 splashDamageRadius = 60f;
                 // ★ PU132 原版: 能量球命中/消散后变为一个小漩涡 (GluonWhirlBulletType),
                 //   而不是爆炸闪电; 漩涡会持续吸引并伤害范围内单位。
@@ -1026,9 +1026,9 @@ public class Z_Turrets {
         // ===== wBoson (PU_V8 L765-838, PowerTurret + DecayBasicBulletType) =====
         wBoson = new PowerTurret("w-boson") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 300, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 110, Z_Items.lightAlloy, 15));
-            health = 4000;
+            health = 5200;  // ★ 梯度调整: 4000 → 5200
             size = 5;
-            reload = 90f;
+            reload = 50f;  // ★ 梯度调整: 90 → 50 (T5 输出必须高于 T3/T4)
             range = 275f;  // ★ 档位重排: 原 250, 抬到 275 保证 5 格炮台 > proton(245)/neutron(235)
             rotateSpeed = 2.5f;
             shootCone = 20f;
@@ -1039,7 +1039,7 @@ public class Z_Turrets {
             // ★ 修复: shootSound 之前未设置, 导致充能音结束后子弹静默发射
             shootSound = Z_Sounds.wbosonShoot;
             consumePower(8.6f);
-            shootType = new DecayBasicBulletType(8.5f, 80f) {{
+            shootType = new DecayBasicBulletType(8.5f, 100f) {{  // ★ 梯度调整: 80 → 100 (T5 主弹)
                 drag = 0.026f;
                 lifetime = 48f;
                 hittable = absorbable = collides = false;
@@ -1052,7 +1052,7 @@ public class Z_Turrets {
                 decayEffect = ParticleFx.wBosonEffectLong;
                 height = 13f;
                 width = 12f;
-                decayBullet = new BasicBulletType(4.8f, 30f) {{
+                decayBullet = new BasicBulletType(4.8f, 40f) {{  // ★ 梯度调整: 30 → 40 (衰变碎片)
                     drag = 0.04f;
                     lifetime = 18f;
                     pierce = true;
@@ -1086,7 +1086,7 @@ public class Z_Turrets {
         // ===== zBoson (PU_V8 L840-889, RampupPowerTurret + VelocityLaserBoltBulletType) =====
         zBoson = new RampupPowerTurret("z-boson") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 290, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 120, Z_Items.lightAlloy, 15));
-            health = 4000;
+            health = 5200;  // ★ 梯度调整: 4000 → 5200
             size = 5;
             reload = 40f;
             range = 265f;  // ★ 档位重排: 原 230, 抬到 265 (原值比 4 格的 proton/neutron 还低)
@@ -1094,7 +1094,7 @@ public class Z_Turrets {
             heatColor = Pal.turretHeat;
             rotateSpeed = 2.7f;
             recoil = 2f;
-            consumePower(3.6f);
+            consumePower(10f);  // ★ 梯度调整: 3.6 → 10 (5 格炮台耗电不应低于 3 格)
             targetAir = true;
             shootSound = Z_Sounds.zbosonShoot;  // ★ 原版 UnitySounds.zbosonShoot (light/zboson-shoot.ogg)
             // ★ 用户调整: 射速增长 (ramp) 调慢, speedInc 0.2 → 0.12 (每次装填累计的射速加成减半)
@@ -1118,7 +1118,7 @@ public class Z_Turrets {
             barBaseY = -10.75f;
             barLength = 20f;
 
-            shootType = new VelocityLaserBoltBulletType(9.5f, 60f) {{
+            shootType = new VelocityLaserBoltBulletType(9.5f, 80f) {{  // ★ 梯度调整: 60 → 80 (双管 T5)
                 splashDamage = 8f;
                 splashDamageRadius = 16f;
                 drag = 0.005f;
@@ -1134,7 +1134,7 @@ public class Z_Turrets {
         higgsBoson = new BoostPowerTurret("higgs-boson") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 290, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 120, Z_Items.lightAlloy, 20));
             size = 6;
-            health = 6000;
+            health = 8000;  // ★ 梯度调整: 6000 → 8000
             // ★ PU132 原版: reloadTime=13 + alternate=true + shots=2 + spread=17.25
             //   → 每次只发 1 颗, 双炮管交替 (v158 用 ShootAlternate + shots=1 复刻)
             reload = 13f;
@@ -1144,7 +1144,7 @@ public class Z_Turrets {
             heatColor = Pal.turretHeat;
             rotateSpeed = 2.2f;
             recoil = 1.5f;
-            consumePower(10.4f);
+            consumePower(16f);  // ★ 梯度调整: 10.4 → 16 (6 格以上耗电抬升)
             shootSound = Z_Sounds.higgsBosonShoot;  // ★ 原版 UnitySounds.higgsBosonShoot (light/higgs-boson-shoot.ogg)
             // ★ 自定义液体强化: 水 135%, 冷冻液 185%
             coolant = consume(new ConsumeLiquidFilter(l -> l == mindustry.content.Liquids.water || l == mindustry.content.Liquids.cryofluid, 1f));
@@ -1169,8 +1169,8 @@ public class Z_Turrets {
         singularity = new BoostPowerTurret("singularity") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 290, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 120, Z_Items.lightAlloy, 20));
             size = 7;
-            health = 9800;
-            reload = 220f;
+            health = 12000;  // ★ 梯度调整: 9800 → 12000
+            reload = 180f;  // ★ 梯度调整: 220 → 180
             shootCone = 30f;
             range = 310f;
             heatColor = Pal.turretHeat;
@@ -1247,13 +1247,13 @@ public class Z_Turrets {
         muon = new BoostPowerTurret("muon") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 290, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 120, Z_Items.lightAlloy, 25));
             size = 8;
-            health = 9800;
+            health = 15000;  // ★ 梯度调整: 9800 → 15000 (T8 必须明显高于 T7)
             range = 340f;  // ★ 档位重排: 原 310 (与 7 格的 singularity 相同), 抬到 340
             shoot = new ShootSpread(9, 12f);
             shoot.shots = 9;
             reload = 90f;
             shootCone = 80f;
-            consumePower(18f);
+            consumePower(44f);  // ★ 梯度调整: 18 → 44 (T8 火力对应耗电)
             shake = 5f;
             recoil = 8f;
             shootY = size * tilesize / 2f - 8f;
@@ -1280,10 +1280,10 @@ public class Z_Turrets {
         ephemeron = new BoostPowerTurret("ephemeron") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 290, Z_Items.luminum, 430, Items.titanium, 190, Items.thorium, 120, Z_Items.lightAlloy, 25));
             size = 8;
-            health = 9800;
+            health = 15000;  // ★ 梯度调整: 9800 → 15000 (T8 必须明显高于 T7)
             range = 440f;   // ★ 55 格 (55 × 8px); 配合下方 scaleLife=true, 子弹在瞄准点即消散
             reload = 70f;
-            consumePower(26f);
+            consumePower(48f);  // ★ 梯度调整: 26 → 48 (T8 火力对应耗电)
             shake = 2f;
             recoil = 4f;
             shootSound = Z_Sounds.ephemeronShoot;  // ★ 原版 UnitySounds.ephemeronShoot (light/ephemeron-shoot.ogg)
@@ -1333,14 +1333,14 @@ public class Z_Turrets {
                 // v158 充能特效在 BulletType.chargeEffect 上 (原 PU_V8 block.chargeBeginEffect)
                 chargeEffect = ChargeFx.ephmeronCharge;
 
-                positive = new EphemeronPairBulletType(45f) {{
+                positive = new EphemeronPairBulletType(60f) {{  // ★ 梯度调整: 45 → 60 (正离子分裂弹)
                     positive = true;
                     frontColor = Pal.lancerLaser;
                     backColor = Color.white;
                     lifetime = 90f + Mathf.random(120f);  // 1.5~3秒随机存在时间
                 }};
 
-                negative = new EphemeronPairBulletType(45f) {{
+                negative = new EphemeronPairBulletType(60f) {{  // ★ 梯度调整: 45 → 60 (负离子分裂弹)
                     frontColor = Color.white;
                     backColor = Pal.lancerLaser;
                     lifetime = 90f + Mathf.random(120f);  // 1.5~3秒随机存在时间
@@ -1356,9 +1356,9 @@ public class Z_Turrets {
         orb = new BoostPowerTurret("orb") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 55, Items.lead, 30, Items.graphite, 25, Items.silicon, 35, Z_Items.imberium, 20));
             size = 2;
-            health = 480;
+            health = 560;  // ★ 梯度调整: 480 → 560
             range = 145f;
-            reload = 130f;
+            reload = 120f;  // ★ 梯度调整: 130 → 120
             shootCone = 0.1f;
             shoot.shots = 1;
             inaccuracy = 12f;
@@ -1437,9 +1437,9 @@ public class Z_Turrets {
         shockwire = new BoostLaserTurret("shockwire") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 150, Items.lead, 145, Items.titanium, 160, Items.silicon, 130, Z_Items.imberium, 70));
             size = 2;
-            health = 860;
-            range = 125f;
-            reload = 140f;
+            health = 1100;  // ★ 梯度调整: 860 → 1100
+            range = 165f;  // ★ 射程档位修正: 125 → 165 (原低于 T1 的 orb 145)
+            reload = 110f;  // ★ 梯度调整: 140 → 110
             shootCone = 1f;
             inaccuracy = 0f;
             consumePower(6.9420f);
@@ -1448,6 +1448,7 @@ public class Z_Turrets {
                 status = mindustry.content.StatusEffects.shocked;
                 statusDuration = 3f * 60f;
                 beamWidth = 0.62f;
+                lifetime = 24f;  // ★ 梯度调整: 16 → 24 (电弧持续时间, 提升实际覆盖)
                 hitEffect = CombatFx.liquidHit;
                 castsLightning = true;
                 minLightningDamage = damage / 1.8f;
@@ -1466,7 +1467,7 @@ public class Z_Turrets {
         current = new BoostPowerTurret("current") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 280, Items.lead, 295, Items.silicon, 260, Z_Items.sparkAlloy, 65));
             size = 3;
-            health = 2400;
+            health = 3200;  // ★ 梯度调整: 2400 → 3200
             range = 220f;
             reload = 120f;
             shootCone = 0.01f;
@@ -1526,9 +1527,9 @@ public class Z_Turrets {
         plasma = new BoostPowerTurret("plasma") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 580, Items.lead, 520, Items.graphite, 410, Items.silicon, 390, Items.surgeAlloy, 180, Z_Items.sparkAlloy, 110));
             size = 4;
-            health = 2800;
+            health = 3800;  // ★ 梯度调整: 2800 → 3800
             range = 520f;  // ★ 用户调整: 射击范围改为 65 格 (65 × tilesize 8 = 520)
-            reload = 360f;
+            reload = 300f;  // ★ 梯度调整: 360 → 300
             recoil = 4f;
             liquidCapacity = 20f;
             shootCone = 1f;
@@ -1568,7 +1569,7 @@ public class Z_Turrets {
         // PU_V8: ammo(sparkAlloy, surgeBomb) + powerCond
         electrobomb = new BoostItemTurret("electrobomb") {{
             requirements(Category.turret, ItemStack.with(Items.titanium, 360, Items.thorium, 630, Items.silicon, 240, Z_Items.sparkAlloy, 420));
-            health = 3650;
+            health = 4600;  // ★ 梯度调整: 3650 → 4600
             size = 5;
             range = 520f;  // ★ 档位重排: 原 480, 抬到 520, 保证 5 格炮台射程不低于 4 格的 plasma(520)
             minRange = 60f;
@@ -1925,10 +1926,10 @@ public class Z_Turrets {
         //           consumes.add→consume, baseRegion查找由DrawTurret自动处理
         xenoCorruptor = new LaserTurret("xeno-corruptor") {{
             requirements(Category.turret, ItemStack.with(Items.lead, 640, Items.graphite, 740, Items.titanium, 560, Items.surgeAlloy, 650, Items.silicon, 720, Items.thorium, 400, Z_Items.xenium, 340, Z_Items.advanceAlloy, 640));
-            health = 7900;
+            health = 9500;  // ★ 梯度调整: 7900 → 9500 (T7 不应低于 T6 eclipse)
             size = 7;
             reload = 230f;
-            range = 290f;
+            range = 330f;  // ★ 梯度调整: 290 → 330 (T7 转化激光射程过短)
             shootCone = 40f;
             shootDuration = 310f;
             firingMoveFract = 0.16f;

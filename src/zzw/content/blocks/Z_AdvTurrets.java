@@ -296,6 +296,7 @@ public class Z_AdvTurrets {
         heatRay = new SoulHeatRayTurret("heat-ray") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 75, Items.lead, 50, Items.graphite, 25, Items.titanium, 45, Z_Items.monolite, 50));
             size = 2;
+            health = 900;  // ★ 补齐: 原未设置, 走 scaledHealth 只有 160, 低于同档 2 格炮台
             range = 120f;
             consumePower(2f);
             // ★ 伤害平衡: 基础每秒伤害 240 → 210 (面板显示过高, 统一下调)
@@ -325,7 +326,7 @@ public class Z_AdvTurrets {
         oracle = new SoulBurstPowerTurret("oracle") {{
             requirements(Category.turret, ItemStack.with(Items.silicon, 175, Items.titanium, 150, Z_Items.monolithAlloy, 75));
             size = 3;
-            health = 1440;
+            health = 1800;  // ★ 梯度调整: 1440 → 1800 (monolith 3 格档)
             consumePower(3f);
             range = 180f;
             reload = 72f;
@@ -385,7 +386,7 @@ public class Z_AdvTurrets {
         incandescence = new SoulHeatRayTurret("incandescence") {{
             requirements(Category.turret, ItemStack.with(Z_Items.monolite, 250, Items.phaseFabric, 45, Z_Items.monolithAlloy, 100));
             size = 3;
-            health = 1680;
+            health = 2000;  // ★ 梯度调整: 1680 → 2000 (monolith 3 格档)
             range = 180f;
             consumePower(4f);
             // ★ 伤害平衡: 基础每秒伤害 480 → 419 (面板显示过高, 统一下调)
@@ -419,7 +420,7 @@ public class Z_AdvTurrets {
         prism = new PrismTurret("prism") {{
             requirements(Category.turret, ItemStack.with(Items.copper, 1));  // 原版占位需求
             size = 4;
-            health = 2800;
+            health = 3400;  // ★ 梯度调整: 2800 → 3400 (monolith 4 格档)
             range = 320f;
             reload = 60f;
             rotateSpeed = 20f;
@@ -457,7 +458,7 @@ public class Z_AdvTurrets {
         supernova = new SupernovaTurret("supernova") {{
             requirements(Category.turret, ItemStack.with(Items.surgeAlloy, 500, Items.silicon, 650, Z_Items.archDebris, 350, Z_Items.monolithAlloy, 325));
             size = 7;
-            health = 8100;
+            health = 10000;  // ★ 梯度调整: 8100 → 10000 (monolith 7 格终档)
             consumePower(24f);
             // ★ v158 操控手感修复: PU132 原版 rotateSpeed=1f + inherits 充能时 firingMoveFract=0.25
             //   导致玩家操控时炮管转速极低, 鼠标刚移到别的方向炮管追不上, shootCone 内永远不满足
@@ -476,7 +477,7 @@ public class Z_AdvTurrets {
             // ★ 范围一致性修复: 显示圈 = 实际光束长度 (PU132 length=280),
             //   之前 range=250 < length=280, 玩家看到的目标在圈内却打不到/反之
             // ★ 档位重排: 原 range/length 均为 280, 比 4 格的 prism(320) 还短; 两者同步抬到 330
-            range = 330f;
+            range = 380f;  // ★ 梯度调整: 330 → 380 (7 格终档应明显超过 4 格 prism)
             shootSound = Z_Sounds.supernovaShoot;
             loopSound = Z_Sounds.supernovaActive;
             loopSoundVolume = 1f;
@@ -506,7 +507,7 @@ public class Z_AdvTurrets {
                 });
 
                 {
-                    length = 330f;  // ★ 与 range 同步 (原 280)
+                    length = 380f;  // ★ 与 range 同步 (330 → 380)
                     colors = new Color[]{
                         Color.valueOf("4be3ca55"),
                         Color.valueOf("91eedeaa"),

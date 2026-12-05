@@ -266,7 +266,7 @@ public class Z_SoulTurrets {
         purge = new SoulTurretPowerTurret("purge") {{
             requirements(Category.turret, ItemStack.with(Items.plastanium, 75, Items.lead, 350, Z_Items.monolite, 200, Z_Items.monolithAlloy, 75));
             size = 3;
-            health = 1680;
+            health = 2000;  // ★ 梯度调整: 1680 → 2000 (monolith 3 格档)
             consumePower(3f);
             reload = 90f;
             range = 360f;
