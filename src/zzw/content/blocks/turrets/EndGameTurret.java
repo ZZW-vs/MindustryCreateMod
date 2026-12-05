@@ -793,8 +793,9 @@ public class EndGameTurret extends PowerTurret {
                 suppressTick();
             }
 
-            // ★ 幽灵单位巡检: 血量已空但仍在实体组里继续运行的敌方单位
-            ghostTick();
+            // ★ 幽灵单位巡检: 只在"通电 + 有弹药"时运行, 且只清理本炮台爆炸半径内的目标,
+            //   避免无关区域的单位被全局扫描误清。
+            if(canConsume()) ghostTick();
 
             updateEyes();
 
@@ -2211,6 +2212,11 @@ public class EndGameTurret extends PowerTurret {
         /**
          * 低频巡检: 血量已空却仍在实体组里的敌方单位, 按"停控制器/清武器 →
          * 清隐藏状态 → 摘除"的同一流程清掉。
+         *
+         * <p>★ 作用域: 只扫描本炮台爆炸半径 ({@link #blastRadius}) 内的敌方单位。
+         * 旧实现扫描全图 Groups.unit, 会把远处其他模组用于特殊阶段 (例如 0 血但不死)
+         * 的单位一并清掉, 与终局炮台的实际攻击范围无关。调用方已用
+         * {@code canConsume()} 保证只有通电且有余弹时才运行。</p>
          */
         protected void ghostTick(){
             if(!timer(ghostTime, ghostScanInterval)) return;
@@ -2219,6 +2225,8 @@ public class EndGameTurret extends PowerTurret {
             try{
                 for(Unit u : Groups.unit){
                     if(u == null || !u.isAdded() || u.team == team) continue;
+                    // 只清理本炮台爆炸范围内的目标, 避免全局副作用
+                    if(u.dst2(this) > blastRadius * blastRadius) continue;
                     boolean empty;
                     try{
                         empty = u.health <= 0f || u.dead;
