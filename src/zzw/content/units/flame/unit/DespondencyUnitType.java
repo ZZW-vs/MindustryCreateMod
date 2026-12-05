@@ -72,7 +72,9 @@ public class DespondencyUnitType extends DesolationUnitType{
         legMoveSpace = 0.33f;
         legBaseOffset = 51.25f / 4f;
         legLengthScl = 0.9f;
+        lockLegBase = true;
 
+        baseLegStraightness = 1f;
         legStraightness = 0.01f;
         legStraightLength = 4f;
 
