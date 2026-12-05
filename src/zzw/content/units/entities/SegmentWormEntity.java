@@ -245,6 +245,8 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
     // ===== 防作弊系统 (移植自 PU132 EndWormUnit) =====
     /** 真实血量 (防止被外部代码直接修改 health 秒杀) */
     protected float lastHealth = 0f;
+    /** 防作弊数据是否已完成首次初始化 (区分首次出生与重新 add)。 */
+    protected boolean cheatInitialized = false;
     /** 已使用的复活次数 (达到 reviveLimit 后走正常死亡)。 */
     protected int revivesUsed = 0;
     /** "受伤过快"统计: 窗口起点与窗口内累计原始伤害。 */
@@ -800,9 +802,15 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
             revivesUsed++;
             // 还有血量时拒绝死亡，但不再增加大量抗性
             immunity += 100f;
-            // ★ 复活表现 (PU132 EndComp): 只回充台账的 40% + 红色粒子蓄力特效
-            health = Math.max(health, lastHealth
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO);
+            // ★ 复活表现 (PU132 EndComp): 只回充台账的 25% + 红色粒子蓄力特效。
+            //   旧实现不扣台账, 每次复活都凭空回血, 复活次数用完前几乎打不死。
+            float reviveHp = Math.min(lastHealth, maxHealth)
+                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
+            lastHealth = reviveHp;
+            zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
+            health = Math.max(health, reviveHp);
+            fastDamage = 0f;
+            fastDamageStart = 0f;
             hitTime = 1f;
             zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
             dead = false;
@@ -824,10 +832,15 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
         if (endCheat) lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
         if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
             revivesUsed++;
-            // ★ 复活表现 (PU132 EndComp): 只回充台账的 40% + 红色粒子蓄力特效
+            // ★ 复活表现 (PU132 EndComp): 只回充台账的 25% + 红色粒子蓄力特效
             immunity += 3500f;
-            health = Math.max(health, lastHealth
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO);
+            float reviveHp = Math.min(lastHealth, maxHealth)
+                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
+            lastHealth = reviveHp;
+            zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
+            health = Math.max(health, reviveHp);
+            fastDamage = 0f;
+            fastDamageStart = 0f;
             dead = false;
             hitTime = 1f;
             zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
@@ -1105,17 +1118,12 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
      *  ★ 防秒杀: lastHealth > 0 时拒绝移除 (PU132 EndWormUnit.remove L72-85) */
     @Override
     public void remove() {
+        // ★ 复活只允许发生在 kill()/destroy() 的拒绝分支。
+        //   旧实现在 remove() 里 return 拒绝移除, 此时引擎已把实体移出 Groups,
+        //   会留下幽灵头部(段身仍在、头部却不在世界), 与 EndGroundUnit 的修复一致。
         if (endCheat) lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
-        if (!zzw.util.ReviveSeal.isSealed(this) && lastHealth > 100f && revivesUsed < reviveLimit()) {
-            revivesUsed++;
-            immunity += 3500f;
-            health = Math.max(health, Math.min(lastHealth, maxHealth)
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO);
-            dead = false;
-            return;
-        }
         lastHealth = 0f;
-        if (endCheat) zzw.content.units.anticheat.EndHealthLedger.put(this, 0f);
+        if (endCheat) zzw.content.units.anticheat.EndHealthLedger.remove(this);
         super.remove();
         for (SegmentUnitEntity seg : segments) {
             if (seg != null && seg.isAdded()) {
@@ -1426,14 +1434,18 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
         if (type != null) texturePrefix = type.name + "-";
         // 读取 End 防作弊配置 (PU132: 只有 @FactionDef("end") 的多节虫有 Endc 组件)
         endCheat = type instanceof zzw.content.type.UnityUnitType u && u.antiCheatType != null;
-        revivesUsed = 0;
-        fastDamageStart = 0f;
-        fastDamage = 0f;
-        if (endCheat) {
-            lastHealth = type.health;
+        if (!cheatInitialized) {
+            revivesUsed = 0;
+            fastDamageStart = 0f;
+            fastDamage = 0f;
+            cheatInitialized = true;
+            if (type != null) lastHealth = type.health;
+        } else if (endCheat) {
+            // ★ 重新加入世界: 从台账恢复, 不在 add() 里回满血 / 重置复活次数
+            lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
         }
         // ★ 防秒杀: 初始化真实血量 (PU132 EndWormUnit.setType L90)
-        if (lastHealth <= 0f && type != null) {
+        if (!endCheat && lastHealth <= 0f && type != null) {
             lastHealth = type.health;
         }
         if (endCheat) {

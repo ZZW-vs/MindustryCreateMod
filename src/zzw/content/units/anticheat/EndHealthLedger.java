@@ -19,9 +19,9 @@ public class EndHealthLedger {
 
     private EndHealthLedger() {}
 
-    /** 登记/覆盖内部血量 */
+    /** 登记/覆盖内部血量 (NaN/Infinity 视为非法值, 保留旧台账, 防止作弊把台账写成 NaN) */
     public static void put(Unit unit, float value) {
-        if (unit == null) return;
+        if (unit == null || Float.isNaN(value) || Float.isInfinite(value)) return;
         health.put(unit.id, value);
     }
 

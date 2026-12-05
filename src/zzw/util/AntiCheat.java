@@ -4,6 +4,7 @@ import arc.Events;
 import arc.math.Mathf;
 import arc.struct.IntMap;
 import arc.struct.IntSet;
+import arc.struct.ObjectSet;
 import arc.struct.Seq;
 import arc.util.Interval;
 import arc.util.Time;
@@ -62,6 +63,8 @@ public class AntiCheat{
     /** 血量采样表 (与 samplerMap 同步维护)。 */
     private static final Seq<EntitySampler> sampler = new Seq<>();
     private static final IntMap<EntitySampler> samplerMap = new IntMap<>(409);
+    /** 每轮校验复用的实体集合 (避免 O(单位数 × 保护数) 的双重遍历)。 */
+    private static final ObjectSet<Unit> presentUnits = new ObjectSet<>(256);
     /** 豁免 id 集合 (受保护单位/建筑不参与采样与流血)。 */
     private static final IntSet exclude = new IntSet(204);
 
@@ -92,6 +95,12 @@ public class AntiCheat{
             samplerMap.clear();
             status.clear();
             statusMap.clear();
+            presentUnits.clear();
+            // ★ 跨局清理: 哈希血量台账 / 复活封印按实体 id 索引, 不清理会残留到下一局,
+            //   遇到 id 复用会读到上一局的旧血量 (错误复活/错误秒杀)。
+            zzw.content.units.anticheat.EndHealthLedger.clear();
+            ReviveSeal.clearAll();
+            lastTime = 0f;
         });
     }
 
@@ -118,6 +127,8 @@ public class AntiCheat{
 
         if(entity instanceof Unit unit){
             if(override) removeUnit(unit);
+            // ★ 台账按实体 id 索引, 湮灭后必须注销, 否则 id 复用会读到残留血量
+            zzw.content.units.anticheat.EndHealthLedger.remove(unit);
 
             // v160 added 为 protected, 只能反射置回 false
             setAddedFalse(unit);
@@ -196,21 +207,18 @@ public class AntiCheat{
 
         // ---- 每 15 帧: 校验登记表 + 采样衰减 ----
         if(timer.get(15f) && (!unitSeq.isEmpty() || !buildingSeq.isEmpty())){
-            // 单位: v160 的单位仍会登记进 Groups.all, 按实体组判定即可
-            for(UnitQueue u : unitSeq) u.allAdded = false;
-
+            // 单位: 先把 Groups.all 里的单位收进集合, 再逐个保护单位 O(1) 判存。
+            // 旧实现是"遍历 Groups.all × 遍历 unitSeq"的 O(n×m), 保护单位多时开销爆炸。
+            presentUnits.clear();
             for(Entityc e : Groups.all){
-                if(e instanceof Unit){
-                    for(UnitQueue u : unitSeq){
-                        if(e == u.unit) u.allAdded = true;
-                    }
-                }
+                if(e instanceof Unit u) presentUnits.add(u);
             }
 
             // 不在实体组里的单位 → 重新 add() 写回世界
             for(UnitQueue u : unitSeq){
+                u.allAdded = presentUnits.contains(u.unit);
+                u.inWorld = u.allAdded;
                 if(!u.allAdded && !u.removed) u.unit.add();
-                u.allAdded = false;
                 u.counter++;
             }
 
@@ -255,7 +263,10 @@ public class AntiCheat{
             //   每帧更新, 这里再补一次会让 updateTile 一帧跑两遍 (眼睛装填计时、
             //   内部 Interval 全部翻倍), 属于纯粹的性能与逻辑浪费。
             for(UnitQueue u : unitSeq){
-                if(u.counter > 10) u.unit.update();
+                // ★ 只补更新"上一轮校验时不在实体组里"的单位。
+                //   旧实现 u.counter > 10 会让所有保护单位在出生 150 帧后每帧被 update 两次
+                //   (引擎一次 + 这里一次), 移速/射速直接翻倍, 属于严重的副作用。
+                if(!u.removed && !u.inWorld) u.unit.update();
             }
             for(int i = status.size - 1; i >= 0; i--){
                 DisableRegenStatus s = status.get(i);
@@ -314,35 +325,44 @@ public class AntiCheat{
      *                 避免误判; false = 走作弊判定, 若血量不降反升累计 penalty。
      */
     public static void samplerAdd(Healthc entity, boolean verified){
+        float healthNow = entity.health();
         if(!verified){
             if(exclude.contains(entity.id())) return;
             EntitySampler ent = samplerMap.get(entity.id());
             if(ent != null){
-                if(entity.health() >= ent.lastHealth && ent.excludeDuration <= 0f){
+                if(healthNow >= ent.lastHealth && ent.excludeDuration <= 0f){
                     ent.duration = Math.max(30f, ent.duration);
                     if(ent.penalty++ >= 5){
-                        annihilateEntity(entity, false);
+                        // ★ override=true: 同时清理豁免 id / 保护登记, 否则旧 id 会一直留在
+                        //   exclude 里, 后续复用该 id 的新单位会被误当成"已豁免"。
+                        annihilateEntity(entity, true);
                         samplerMap.remove(entity.id());
                         sampler.remove(ent);
+                        return;
                     }
                 }
+                // ★ 刷新采样基准: 旧实现从不更新 lastHealth, 永远拿"首次登记血量"比较,
+                //   一旦目标受过一次伤就再也检测不到回血/锁血。
+                ent.lastHealth = healthNow;
                 return;
             }
             EntitySampler s = new EntitySampler();
             s.entity = entity;
             s.duration = 2f * 60f;
-            s.lastHealth = entity.health();
+            s.lastHealth = healthNow;
             sampler.add(s);
             samplerMap.put(entity.id(), s);
         }else{
             EntitySampler ent = samplerMap.get(entity.id());
             if(ent != null){
                 ent.excludeDuration = 2 * 60f;
+                ent.lastHealth = healthNow;
             }else{
                 EntitySampler s = new EntitySampler();
                 s.entity = entity;
                 s.excludeDuration = 2 * 60f;
                 s.duration = 0f;
+                s.lastHealth = healthNow;
                 sampler.add(s);
                 samplerMap.put(entity.id(), s);
             }
@@ -392,6 +412,8 @@ public class AntiCheat{
     static class UnitQueue{
         Unit unit;
         boolean allAdded = true;
+        /** 上一轮 15 帧校验时是否仍在 Groups.all 中 (用于只对失联单位补 update)。 */
+        boolean inWorld = true;
         int counter = 0;
         boolean removed = false;
 

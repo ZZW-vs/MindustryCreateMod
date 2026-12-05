@@ -48,6 +48,9 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
     /** 真实血量台账 (按防作弊上限缓慢扣减) */
     private float trueHealth;
 
+    /** 防作弊数据是否已完成首次初始化 (区分首次出生与重新 add)。 */
+    private boolean cheatInitialized;
+
     /** 已使用的复活次数 (达到 reviveLimit 后走正常死亡)。 */
     private int revivesUsed;
     /** "受伤过快"统计: 窗口起点与窗口内累计原始伤害。 */
@@ -82,10 +85,20 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
         if (type instanceof zzw.content.type.UnityUnitType u && u.antiCheatType != null) {
             ac = u.antiCheatType;
         }
-        trueHealth = type.health;
-        revivesUsed = 0;
-        fastDamageStart = 0f;
-        fastDamage = 0f;
+        if (!cheatInitialized) {
+            trueHealth = type.health;
+            revivesUsed = 0;
+            fastDamageStart = 0f;
+            fastDamage = 0f;
+            cheatInitialized = true;
+        } else {
+            trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
+        }
+        // ★ 接入全局哈希台账 + 保护登记: 外部清零 trueHealth 字段时仍可回溯,
+        //   被强行移出实体组时也能被 AntiCheat 每 15 帧写回世界。
+        zzw.content.units.anticheat.EndHealthLedger.put(this, trueHealth);
+        zzw.util.AntiCheat.addUnit(this);
+
     }
 
     /**
@@ -96,6 +109,8 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
     @Override
     public void damage(float amount) {
         if (Float.isNaN(amount) || Float.isInfinite(amount) || amount <= 0f) return;
+        // ★ 以哈希台账为准: 字段被外部清零时先从台账回溯, 避免一次作弊直接抹掉隐藏血量
+        trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
 
         // ★ 受伤过快判定 (记忆/台账介入): 1 秒窗口内累计原始伤害超过最大生命 15% 的部分,
         //   按 50% 额外压入真实血量台账, 让爆发/持续高 DPS 更快耗尽"隐藏血量", 避免无脑硬复活。
@@ -108,12 +123,16 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
         if (fastDamage > fastThreshold) {
             float fastExtra = Math.min(amount, fastDamage - fastThreshold)
                     * zzw.content.units.anticheat.EndCheatVars.FAST_DAMAGE_LEDGER_PENALTY;
-            if (fastExtra > 0f) trueHealth = Math.max(trueHealth - fastExtra, 0f);
+            if (fastExtra > 0f) {
+                trueHealth = Math.max(trueHealth - fastExtra, 0f);
+                zzw.content.units.anticheat.EndHealthLedger.put(this, trueHealth);
+            }
         }
 
         if (ac != null) {
             trueHealth -= Math.min(amount, ac.maxDamageTaken);
             if (trueHealth < 0f) trueHealth = 0f;
+            zzw.content.units.anticheat.EndHealthLedger.put(this, trueHealth);
         }
         super.damage(amount);
     }
@@ -122,19 +141,30 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
     public void heal(float amount) {
         super.heal(amount);
         // 治疗同步回台账
-        if (ac != null) trueHealth = Math.max(trueHealth, Math.min(health, maxHealth));
+        if (ac != null) {
+            trueHealth = Math.max(trueHealth, Math.min(health, maxHealth));
+            zzw.content.units.anticheat.EndHealthLedger.put(this, trueHealth);
+        }
     }
 
     /** 死亡拒绝+复活: 台账未耗尽时播放红色蓄力特效并复活 */
     private boolean denyDeath() {
         // ★ 终局炮台封印: 被湮灭时不走任何复活逻辑
         if (zzw.util.ReviveSeal.isSealed(this)) return false;
+        // ★ 以哈希台账为准: 实体字段被秒杀/作弊清零时, 只要台账还有血就回溯
+        trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
         if (ac != null && trueHealth > 0f) {
             // ★ 复活次数上限: 用尽后不再复活 (最多 MAX_REVIVES 次)
             if (revivesUsed >= reviveLimit()) return false;
             revivesUsed++;
-            health = Math.max(health, Math.min(trueHealth, maxHealth)
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO);
+            // ★ 复活同时削减台账, 避免每次复活都凭空多出一条血
+            float reviveHp = Math.min(trueHealth, maxHealth)
+                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
+            trueHealth = reviveHp;
+            zzw.content.units.anticheat.EndHealthLedger.put(this, trueHealth);
+            health = reviveHp;
+            fastDamage = 0f;
+            fastDamageStart = 0f;
             hitTime = 1f;
             zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
             return true;
@@ -152,6 +182,14 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
     public void kill() {
         if (denyDeath()) return;
         super.kill();
+    }
+
+    @Override
+    public void remove() {
+        // 真实死亡: 注销台账与全局保护登记 (与其它 End 单位一致)
+        zzw.content.units.anticheat.EndHealthLedger.remove(this);
+        zzw.util.AntiCheat.removeUnit(this);
+        super.remove();
     }
 
     /**

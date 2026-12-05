@@ -50,4 +50,9 @@ public final class ReviveSeal {
     public static void clear(Unit u){
         if(u != null) sealed.remove(u.id);
     }
+
+    /** 清空全部封印 (世界重置时调用, 避免 id 复用到下一局)。 */
+    public static void clearAll(){
+        sealed.clear();
+    }
 }

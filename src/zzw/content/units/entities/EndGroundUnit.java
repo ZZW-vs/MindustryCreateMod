@@ -65,6 +65,9 @@ public class EndGroundUnit extends LegsUnit implements zzw.content.Factionc {
     /** "受伤过快"统计: 窗口起点与窗口内累计原始伤害 (tick / 伤害值)。 */
     private float fastDamageStart, fastDamage;
 
+    /** 防作弊数据是否已完成首次初始化 (用于区分"首次出生"与"被移出后重新 add")。 */
+    private boolean cheatInitialized;
+
     /** 复活次数上限: 读取单位配置, 再受全局硬上限 5 限制。 */
     private int reviveLimit() {
         if (type instanceof zzw.content.type.UnityUnitType u) {
@@ -103,14 +106,23 @@ public class EndGroundUnit extends LegsUnit implements zzw.content.Factionc {
             ac = u.antiCheatType;
         }
         // 初始化防作弊数据 (无敌帧槽位数按参数配置, 无配置回退 4, 与 PU132 EndComp.add 一致)
-        trueHealth = type.health;
-        trueMaxHealth = type.health;
+        if (!cheatInitialized) {
+            trueHealth = type.health;
+            trueMaxHealth = type.health;
+            trueTeam = team;
+            invFrames = new float[ac != null ? ac.invincibilityArray : 4];
+            revivesUsed = 0;
+            fastDamageStart = 0f;
+            fastDamage = 0f;
+            cheatInitialized = true;
+        } else {
+            // ★ 重新加入世界 (被移出实体组后由 AntiCheat 写回): 从台账恢复,
+            //   不在 add() 里回满血 / 重置复活次数, 否则"移除再添加"就是无限回血作弊。
+            trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
+            if (trueTeam == null) trueTeam = team;
+            if (invFrames == null) invFrames = new float[ac != null ? ac.invincibilityArray : 4];
+        }
         zzw.content.units.anticheat.EndHealthLedger.put(this, trueHealth);
-        trueTeam = team;
-        invFrames = new float[ac != null ? ac.invincibilityArray : 4];
-        revivesUsed = 0;
-        fastDamageStart = 0f;
-        fastDamage = 0f;
         // 登记进全局防作弊管理器 (PU132 Unity.antiCheat.addUnit)
         zzw.util.AntiCheat.addUnit(this);
     }

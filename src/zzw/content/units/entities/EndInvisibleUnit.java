@@ -41,6 +41,9 @@ public class EndInvisibleUnit extends UnitEntity implements zzw.content.Factionc
     /** 单位配置的防作弊参数集 (add() 时从 UnitType.antiCheatType 读取) */
     private zzw.content.units.anticheat.EndCheatVars ac;
 
+    /** 防作弊数据是否已完成首次初始化 (用于区分"首次出生"与"被移出后重新 add")。 */
+    private boolean cheatInitialized;
+
     /** 已使用的复活次数 (达到 reviveLimit 后走正常死亡)。 */
     private int revivesUsed;
     /** "受伤过快"统计: 窗口起点与窗口内累计原始伤害。 */
@@ -63,25 +66,36 @@ public class EndInvisibleUnit extends UnitEntity implements zzw.content.Factionc
     @Override
     public void setType(mindustry.type.UnitType type) {
         super.setType(type);
-        antiCheat.lastHealth = type.health;
-        zzw.content.units.anticheat.EndHealthLedger.put(this, type.health);
+        // ★ 只在首次初始化时登记台账; 已出生单位被外部重新 setType 不应回满隐藏血量
+        if (!cheatInitialized) {
+            antiCheat.lastHealth = type.health;
+            zzw.content.units.anticheat.EndHealthLedger.put(this, type.health);
+        }
     }
 
     @Override
     public void add() {
         if (added) return;
         super.add();
-        antiCheat.lastHealth = health;
-        zzw.content.units.anticheat.EndHealthLedger.put(this, health);
+        // ★ 重新加入世界时从台账恢复, 不在 add() 里回满血 (防"移除再添加"无限回血)
+        antiCheat.lastHealth = cheatInitialized
+            ? zzw.content.units.anticheat.EndHealthLedger.get(this, antiCheat.lastHealth)
+            : health;
+        zzw.content.units.anticheat.EndHealthLedger.put(this, antiCheat.lastHealth);
         // 读取单位配置的防作弊参数 (无配置时走 AntiCheatBase 的保底上限)
         if (type instanceof zzw.content.type.UnityUnitType u && u.antiCheatType != null) {
             ac = u.antiCheatType;
         }
         // 所属阵营 (PU132 trueTeam): 被作弊改队后, 台账充足时强制恢复
-        trueTeam = team;
-        revivesUsed = 0;
-        fastDamageStart = 0f;
-        fastDamage = 0f;
+        if (!cheatInitialized) {
+            trueTeam = team;
+            revivesUsed = 0;
+            fastDamageStart = 0f;
+            fastDamage = 0f;
+            cheatInitialized = true;
+        } else if (trueTeam == null) {
+            trueTeam = team;
+        }
         // 登记进全局防作弊管理器 (PU132 Unity.antiCheat.addUnit)
         zzw.util.AntiCheat.addUnit(this);
     }
@@ -253,12 +267,21 @@ public class EndInvisibleUnit extends UnitEntity implements zzw.content.Factionc
             // 狂暴: 4 倍速 + 持续 10 秒 (PU132 aggression=4, aggressionTime=10*60)
             aggression = 4f;
             aggressionTime = 10f * 60f;
-            // 复活: 只回充台账的 40% (弱化"加血条"观感)
-            health = Math.max(health, Math.min(antiCheat.lastHealth, maxHealth)
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO);
+            // ★ 复活同时削减台账 (与 EndGroundUnit/EndLegsUnit 一致):
+            //   旧实现台账不扣, 每次复活都凭空回满 40%, 复活次数用完前几乎打不死。
+            float reviveHp = Math.min(antiCheat.lastHealth, maxHealth)
+                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
+            antiCheat.lastHealth = reviveHp;
+            zzw.content.units.anticheat.EndHealthLedger.put(this, antiCheat.lastHealth);
+            health = reviveHp;
             dead = false;
             if (trueTeam != null) team = trueTeam;
             hitTime = 1f;
+            // ★ 复活保护: 清空受伤过快统计, 并给无敌帧一段保护时间
+            fastDamage = 0f;
+            fastDamageStart = 0f;
+            invFrame = zzw.content.units.anticheat.EndCheatVars.REVIVE_INVULNERABLE_TIME;
+            antiCheat.immunity = 1f;
             // 红色粒子蓄力特效 (PU132 SpecialFx.endDeny)
             zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
             return true;
@@ -288,18 +311,10 @@ public class EndInvisibleUnit extends UnitEntity implements zzw.content.Factionc
 
     @Override
     public void remove() {
-        // ★ 以哈希台账为准, 不再要求当前 health > 0
-        float ledger = zzw.content.units.anticheat.EndHealthLedger.get(this, antiCheat.lastHealth);
-        antiCheat.lastHealth = ledger;
-        if (!zzw.util.ReviveSeal.isSealed(this) && ledger > 0f && revivesUsed < reviveLimit()) {
-            revivesUsed++;
-            health = Math.max(health, Math.min(ledger, maxHealth)
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO);
-            dead = false;
-            if (trueTeam != null) team = trueTeam;
-            return;
-        }
-        // 真实死亡: 从全局防作弊登记表注销 (PU132 EndComp.remove)
+        // ★ 复活只允许发生在 destroy()/kill() 的 denyDeath 分支。
+        //   remove() 时实体已被引擎移出 Groups, 在这里 return 会留下幽灵单位;
+        //   与 EndGroundUnit/EndLegsUnit 的修复口径保持一致。
+        antiCheat.lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, antiCheat.lastHealth);
         zzw.content.units.anticheat.EndHealthLedger.remove(this);
         zzw.util.AntiCheat.removeUnit(this);
         super.remove();
