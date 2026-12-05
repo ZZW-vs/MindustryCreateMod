@@ -808,7 +808,9 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
                     * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
             lastHealth = reviveHp;
             zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
-            health = Math.max(health, reviveHp);
+            // ★ 与 EndGroundUnit/EndLegsUnit/EndInvisibleUnit 统一: 复活只回充台账的 25%,
+            //   不再用 Math.max 保留死亡前的高血量 (否则等于每次复活都少扣一次血)。
+            health = reviveHp;
             fastDamage = 0f;
             fastDamageStart = 0f;
             hitTime = 1f;
@@ -838,7 +840,8 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
                     * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
             lastHealth = reviveHp;
             zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
-            health = Math.max(health, reviveHp);
+            // ★ 与 kill() 分支及其他 End 实体统一: 复活血量直接取台账的 25%。
+            health = reviveHp;
             fastDamage = 0f;
             fastDamageStart = 0f;
             dead = false;
