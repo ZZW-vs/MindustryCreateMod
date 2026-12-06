@@ -48,6 +48,12 @@ public class Z_StatusEffects{
      */
     public static StatusEffect timeStop;
 
+    /** 猴子村光环: 小幅度伤害/装填/移速加成。 */
+    public static StatusEffect monkeyBlessing;
+
+    /** 猴王雕像光环: 更强的猴子王祝福, 三选一强化会继续放大倍率。 */
+    public static StatusEffect monkeyRoyalBlessing;
+
     public static void load(){
         blueBurn = new StatusEffect("blue-burn"){{
             damage = 0.14f;
@@ -101,6 +107,25 @@ public class Z_StatusEffects{
             damageMultiplier = 0f;
             color = Color.valueOf("e04a50");
             // 单位身上不额外喷粒子 (战场视觉交给 RuneFx.timeField 的大魔法阵)
+            effect = Fx.none;
+            show = false;
+        }};
+
+        // 猴子村/猴王雕像光环: 不显示状态图标, 通过方块光环和日志观察
+        monkeyBlessing = new StatusEffect("monkey-blessing"){{
+            damageMultiplier = 1.08f;
+            reloadMultiplier = 1.06f;
+            speedMultiplier = 1.04f;
+            color = Color.valueOf("ffd84d");
+            effect = Fx.none;
+            show = false;
+        }};
+
+        monkeyRoyalBlessing = new StatusEffect("monkey-royal-blessing"){{
+            damageMultiplier = 1.18f;
+            reloadMultiplier = 1.14f;
+            speedMultiplier = 1.08f;
+            color = Color.valueOf("ffbd2e");
             effect = Fx.none;
             show = false;
         }};

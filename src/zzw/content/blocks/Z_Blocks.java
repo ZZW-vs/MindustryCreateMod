@@ -134,6 +134,10 @@ public class Z_Blocks {
     public static zzw.content.blocks.defense.DeflectorAura deflectorAura;
     /** 禁复活场: 持续给圈内敌人打复活封印 */
     public static zzw.content.blocks.defense.NullField nullField;
+    /** 猴子村: 消耗香蕉, 给附近友军小幅度祝福 */
+    public static zzw.content.blocks.defense.MonkeyBuffBlock monkeyVillage;
+    /** 猴王雕像: 强化版祝福 + 自动开启试炼 */
+    public static zzw.content.blocks.defense.MonkeyBuffBlock monkeyKingStatue;
 
     // ===== PU_V8 移植: 地板 =====
     public static Floor electroTile;
@@ -166,6 +170,7 @@ public class Z_Blocks {
         createSoulFactories();
         createMonolithDefense();
         createNullField();
+        createMonkeyBlocks();
         createRecursiveReconstructor();
         registerEventListeners();
     }
@@ -646,6 +651,48 @@ public class Z_Blocks {
             sealDuration = 90f;
             pulseTime = 5f;
             maxPerPulse = 48;
+        }};
+    }
+
+    /** 猴子线方块: 村庄与王座雕像。 */
+    private static void createMonkeyBlocks() {
+        monkeyVillage = new zzw.content.blocks.defense.MonkeyBuffBlock("monkey-village"){{
+            requirements(Category.effect, ItemStack.with(
+                Items.silicon, 80,
+                Items.titanium, 60,
+                Z_Items.steel, 30
+            ));
+            size = 2;
+            health = 900;
+            itemCapacity = 100;
+            range = 10f * mindustry.Vars.tilesize;
+            pulseTime = 30f;
+            bananaCost = 1;
+            buffDuration = 120f;
+            buff = zzw.content.Z_StatusEffects.monkeyBlessing;
+            auraColor = arc.graphics.Color.valueOf("7bdc7b");
+        }};
+
+        monkeyKingStatue = new zzw.content.blocks.defense.MonkeyBuffBlock("monkey-king-statue"){{
+            requirements(Category.effect, ItemStack.with(
+                Items.silicon, 160,
+                Items.titanium, 120,
+                Z_Items.steel, 80,
+                Items.thorium, 40
+            ));
+            size = 3;
+            health = 2600;
+            armor = 6f;
+            itemCapacity = 200;
+            range = 16f * mindustry.Vars.tilesize;
+            pulseTime = 30f;
+            bananaCost = 1;
+            buffDuration = 180f;
+            buff = zzw.content.Z_StatusEffects.monkeyRoyalBlessing;
+            auraColor = arc.graphics.Color.valueOf("ffd84d");
+            trialAnchor = true;
+            trialCost = 20;
+            trialDelay = 60f;
         }};
     }
 
