@@ -7,6 +7,7 @@ import arc.struct.IntSet;
 import arc.struct.ObjectSet;
 import arc.struct.Seq;
 import arc.util.Interval;
+import arc.util.Log;
 import arc.util.Time;
 import arc.util.Tmp;
 import mindustry.Vars;
@@ -67,6 +68,13 @@ public class AntiCheat{
     private static final ObjectSet<Unit> presentUnits = new ObjectSet<>(256);
     /** 豁免 id 集合 (受保护单位/建筑不参与采样与流血)。 */
     private static final IntSet exclude = new IntSet(204);
+
+    /** 血量采样调试开关: -Dzzw.debugSampler=true 时打印惩罚/豁免/抹除日志。 */
+    public static boolean debugSampler = Boolean.getBoolean("zzw.debugSampler");
+    /** 连续异常采样达到该次数后抹除 (与文档中的"累计 5 次"保持一致)。 */
+    private static final int maxSamplerPenalties = 5;
+    /** 一次"已验证伤害"后的豁免窗口 (帧), 期间不累计惩罚。 */
+    private static final float verifyExemptFrames = 3f * 60f;
 
     /** 流血状态表 (与 statusMap 同步维护)。 */
     private static final Seq<DisableRegenStatus> status = new Seq<>();
@@ -206,46 +214,50 @@ public class AntiCheat{
         if(Vars.state.isPaused()) return;
 
         // ---- 每 15 帧: 校验登记表 + 采样衰减 ----
-        if(timer.get(15f) && (!unitSeq.isEmpty() || !buildingSeq.isEmpty())){
-            // 单位: 先把 Groups.all 里的单位收进集合, 再逐个保护单位 O(1) 判存。
-            // 旧实现是"遍历 Groups.all × 遍历 unitSeq"的 O(n×m), 保护单位多时开销爆炸。
-            presentUnits.clear();
-            for(Entityc e : Groups.all){
-                if(e instanceof Unit u) presentUnits.add(u);
-            }
-
-            // 不在实体组里的单位 → 重新 add() 写回世界
-            for(UnitQueue u : unitSeq){
-                u.allAdded = presentUnits.contains(u.unit);
-                u.inWorld = u.allAdded;
-                if(!u.allAdded && !u.removed) u.unit.add();
-                u.counter++;
-            }
-
-            // ★ 建筑: v160.1 的 {@code Building.add()} 只把建筑登记到 Groups.build,
-            //   建筑<b>不再出现在 Groups.all 里</b> (已用 v160.1 字节码确认)。
-            //   旧实现沿用 Groups.all 判定 → 每 15 帧都认定"建筑已被抹掉", 于是对
-            //   同一座建筑反复调用 tile.setBlock(); 该调用会走 init():
-            //   {@code power.init = false; new PowerGraph().add(build);} —— 建筑被摘到
-            //   一个全新的电力图里, 电力节点那一侧的图不再包含它 (节点与建筑就此
-            //   断连, 需要手动重连), 同时整座建筑的运行状态被重置。
-            //   这就是"炮台一直在刷新自身状态 → 电力节点连上后很快自动断开、
-            //   交互失效"的根因。改为直接看地块: 只有地块上已经不是本建筑
-            //   (被拆除 / 被抹掉 / 被别的方块覆盖) 时才写回。
-            for(BuildingQueue b : buildingSeq){
-                if(b.removed) continue;
-                Building build = b.build;
-                if(build.tile != null && build.tile.build != build){
-                    build.tile.setBlock(build.block, build.team, build.rotation, () -> build);
+        if(timer.get(15f)){
+            if(!unitSeq.isEmpty() || !buildingSeq.isEmpty()){
+                // 单位: 先把 Groups.all 里的单位收进集合, 再逐个保护单位 O(1) 判存。
+                // 旧实现是"遍历 Groups.all × 遍历 unitSeq"的 O(n×m), 保护单位多时开销爆炸。
+                presentUnits.clear();
+                for(Entityc e : Groups.all){
+                    if(e instanceof Unit u) presentUnits.add(u);
                 }
-                b.counter++;
+
+                // 不在实体组里的单位 → 重新 add() 写回世界
+                for(UnitQueue u : unitSeq){
+                    u.allAdded = presentUnits.contains(u.unit);
+                    u.inWorld = u.allAdded;
+                    if(!u.allAdded && !u.removed) u.unit.add();
+                    u.counter++;
+                }
+
+                // ★ 建筑: v160.1 的 {@code Building.add()} 只把建筑登记到 Groups.build,
+                //   建筑<b>不再出现在 Groups.all 里</b> (已用 v160.1 字节码确认)。
+                //   旧实现沿用 Groups.all 判定 → 每 15 帧都认定"建筑已被抹掉", 于是对
+                //   同一座建筑反复调用 tile.setBlock(); 该调用会走 init():
+                //   {@code power.init = false; new PowerGraph().add(build);} —— 建筑被摘到
+                //   一个全新的电力图里, 电力节点那一侧的图不再包含它 (节点与建筑就此
+                //   断连, 需要手动重连), 同时整座建筑的运行状态被重置。
+                //   这就是"炮台一直在刷新自身状态 → 电力节点连上后很快自动断开、
+                //   交互失效"的根因。改为直接看地块: 只有地块上已经不是本建筑
+                //   (被拆除 / 被抹掉 / 被别的方块覆盖) 时才写回。
+                for(BuildingQueue b : buildingSeq){
+                    if(b.removed) continue;
+                    Building build = b.build;
+                    if(build.tile != null && build.tile.build != build){
+                        build.tile.setBlock(build.block, build.team, build.rotation, () -> build);
+                    }
+                    b.counter++;
+                }
+
+                // 清理已注销项
+                unitSeq.removeAll(u -> u.removed);
+                buildingSeq.removeAll(b -> b.removed);
             }
 
-            // 清理已注销项
-            unitSeq.removeAll(u -> u.removed);
-            buildingSeq.removeAll(b -> b.removed);
-
-            // 采样衰减 / 到期回收
+            // ★ 采样衰减 / 到期回收必须独立于保护登记表执行。
+            //   旧实现放在 (!unitSeq.isEmpty() || !buildingSeq.isEmpty()) 内部,
+            //   当没有受保护单位/建筑时采样窗口永不衰减, 豁免与惩罚都会卡死。
             for(int i = sampler.size - 1; i >= 0; i--){
                 EntitySampler es = sampler.get(i);
                 es.excludeDuration -= 15f;
@@ -321,8 +333,9 @@ public class AntiCheat{
     /**
      * 采样一个实体。
      *
-     * @param verified true = 本次伤害"确实生效"(血量下降), 把实体加入豁免期,
-     *                 避免误判; false = 走作弊判定, 若血量不降反升累计 penalty。
+     * @param verified true = 本次伤害"确实生效"(血量下降), 把实体加入豁免期
+     *                 并清空累计惩罚, 避免误判; false = 走作弊判定,
+     *                 若血量不降反升累计 penalty。
      */
     public static void samplerAdd(Healthc entity, boolean verified){
         float healthNow = entity.health();
@@ -332,7 +345,14 @@ public class AntiCheat{
             if(ent != null){
                 if(healthNow >= ent.lastHealth && ent.excludeDuration <= 0f){
                     ent.duration = Math.max(30f, ent.duration);
-                    if(ent.penalty++ >= 5){
+                    ent.penalty++;
+                    if(debugSampler){
+                        Log.info("[AntiCheat] 采样异常 id=@ health=@ last=@ penalty=@/@",
+                            entity.id(), healthNow, ent.lastHealth, ent.penalty, maxSamplerPenalties);
+                    }
+                    if(ent.penalty >= maxSamplerPenalties){
+                        Log.warn("[AntiCheat] 采样判定作弊, 抹除 id=@ health=@ last=@",
+                            entity.id(), healthNow, ent.lastHealth);
                         // ★ override=true: 同时清理豁免 id / 保护登记, 否则旧 id 会一直留在
                         //   exclude 里, 后续复用该 id 的新单位会被误当成"已豁免"。
                         annihilateEntity(entity, true);
@@ -355,12 +375,19 @@ public class AntiCheat{
         }else{
             EntitySampler ent = samplerMap.get(entity.id());
             if(ent != null){
-                ent.excludeDuration = 2 * 60f;
+                // ★ 豁免窗口: 已验证伤害后 3 秒内不再累计惩罚, 同时清空历史惩罚,
+                //   避免"真实受伤 → 短窗口 → 再次采样"被误判为锁血。
+                ent.excludeDuration = Math.max(ent.excludeDuration, verifyExemptFrames);
+                ent.penalty = 0;
                 ent.lastHealth = healthNow;
+                if(debugSampler){
+                    Log.info("[AntiCheat] 采样豁免 id=@ health=@ frames=@",
+                        entity.id(), healthNow, verifyExemptFrames);
+                }
             }else{
                 EntitySampler s = new EntitySampler();
                 s.entity = entity;
-                s.excludeDuration = 2 * 60f;
+                s.excludeDuration = verifyExemptFrames;
                 s.duration = 0f;
                 s.lastHealth = healthNow;
                 sampler.add(s);
