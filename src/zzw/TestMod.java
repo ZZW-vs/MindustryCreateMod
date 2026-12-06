@@ -48,9 +48,6 @@ public class TestMod extends Mod{
         // ★ 通用湮灭服务: 注册每 tick 的批量清理队列 (幂等)
         zzw.util.PurgeService.setup();
 
-        // ★ 猴子线: 试炼波次/香蕉经济的事件监听
-        zzw.content.monkey.MonkeyTrial.setup();
-
         // ★ 甲板单位地形隔离 (幂等): 用 Trigger.update / Trigger.afterGameUpdate 钩子把甲板上的
         //   陆军在逻辑期伪装成"飞行单位", 使其不再被平台下方主世界的特殊地面 (深水/焦油/熔渣/冰面/泥地)
         //   和实心块影响; 帧末 (渲染前) 落回地面, 外观与普通地面单位一致。
@@ -165,7 +162,7 @@ public class TestMod extends Mod{
         // 加载自定义单位 (需要在方块之前, ModularConstructor/TerraCore 引用单位类型)
         Z_Units.load();
 
-        // ★ 猴子线单位在 Z_Units 之后加载, 供 Z_Overwriter 注入工厂配方
+        // ★ 猴子王彩蛋单位
         zzw.content.units.Z_MonkeyUnits.load();
 
         // PU132 灵魂系统单位与实体 (注册 Soul* 实体 + monolithSoul 单位 + monolithWorld 地块索引;

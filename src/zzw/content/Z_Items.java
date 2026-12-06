@@ -32,7 +32,7 @@ public class Z_Items {
     // 金属板材
     public static Item Iron_Sheet, Gold_Sheet, Copper_Sheet, Brass_Sheet;
     // 农作物相关
-    public static Item Pumpkin_Seeds, Pulp, banana;
+    public static Item Pumpkin_Seeds, Pulp;
     // 特殊物品
     public static Item Campfire_Fire;
 
@@ -205,11 +205,6 @@ public class Z_Items {
         Pulp = basic("pulp", "cfcfcf");
         // ★ 纸浆: 生物质, 可燃 → 原版燃烧/蒸汽发电机可直接烧 (联动入口)
         Pulp.flammability = 0.6f;
-
-        // 香蕉: 猴子线经济物品, 可由猴子村/雕像附近击杀敌人获得
-        banana = basic("banana", "ffd84d");
-        banana.cost = 0.7f;
-        banana.flammability = 0.2f;
 
         // 特殊：动态贴图
         Campfire_Fire = new Item("campfire_fire", Color.valueOf("cfcfcf")) {{

@@ -6,13 +6,14 @@ import mindustry.content.Fx;
 import mindustry.entities.abilities.Ability;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
-import zzw.content.monkey.MonkeyUpgrades;
 import zzw.util.PurgeSeal;
 
 /**
  * 猴子王的范围震击: 周期性击伤周围敌人, 并短暂封印阻止复活。
  */
 public class MonkeySlamAbility extends Ability{
+    public static boolean debug = Boolean.parseBoolean(System.getProperty("zzw.debugMonkey", "true"));
+
     public float reload;
     public float range;
     public float damage;
@@ -40,14 +41,14 @@ public class MonkeySlamAbility extends Ability{
             float dx = other.x - px, dy = other.y - py;
             if(dx * dx + dy * dy > r2) return;
 
-            other.damage(damage * MonkeyUpgrades.unitDamageMultiplier());
+            other.damage(damage);
             PurgeSeal.seal(other, 60f, "monkey-slam");
             hits[0]++;
         });
 
         if(hits[0] > 0){
             Fx.explosion.at(px, py);
-            if(MonkeyUpgrades.debug){
+            if(debug){
                 Log.info("[Monkey] 猴子王震击命中 @ 个敌人", hits[0]);
             }
         }

@@ -51,9 +51,9 @@ public class Z_Overwriter{
         // 陆军工厂: 巨石系列基础单位 (PU132 原版无配方, 参照 caelifera 材料添加)
         ((UnitFactory)groundFactory).plans.add(
             new UnitFactory.UnitPlan(stele, 60f * 25f, ItemStack.with(Items.silicon, 15, Items.titanium, 25)),
-            // 猴子王: 香蕉经济单位, 由原版陆军工厂生产
+            // 猴子王彩蛋单位: 由原版陆军工厂用常规材料生产
             new UnitFactory.UnitPlan(zzw.content.units.Z_MonkeyUnits.monkeyKing, 60f * 35f,
-                ItemStack.with(zzw.content.Z_Items.banana, 30, Items.silicon, 20, Items.titanium, 20))
+                ItemStack.with(Items.silicon, 40, Items.titanium, 40))
         );
 
         //endregion

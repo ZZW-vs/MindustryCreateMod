@@ -11,7 +11,7 @@ import zzw.content.units.abilities.MonkeySlamAbility;
 import zzw.content.units.weapons.BlankWeapon;
 
 /**
- * 猴子线单位。当前只包含猴子王, 使用原版 UnitEntity + GroundAI,
+ * 猴子王彩蛋单位。使用原版 UnitEntity + GroundAI,
  * 特殊行为由 Ability 实现, 避免额外实体注册。
  */
 public class Z_MonkeyUnits{

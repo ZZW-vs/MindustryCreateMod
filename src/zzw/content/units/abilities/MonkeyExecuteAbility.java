@@ -6,7 +6,6 @@ import mindustry.content.Fx;
 import mindustry.entities.abilities.Ability;
 import mindustry.gen.Groups;
 import mindustry.gen.Unit;
-import zzw.content.monkey.MonkeyUpgrades;
 import zzw.util.PurgeService;
 
 /**
@@ -16,6 +15,8 @@ import zzw.util.PurgeService;
  * 不进入批量队列。</p>
  */
 public class MonkeyExecuteAbility extends Ability{
+    public static boolean debug = Boolean.parseBoolean(System.getProperty("zzw.debugMonkey", "true"));
+
     public float reload;
     public float range;
     public float baseThreshold;
@@ -36,7 +37,7 @@ public class MonkeyExecuteAbility extends Ability{
         if(timer < reload) return;
 
         final float px = unit.x, py = unit.y, r2 = range * range;
-        final float threshold = Math.min(0.9f, baseThreshold + MonkeyUpgrades.executeThreshold() - 0.30f);
+        final float threshold = Math.min(0.9f, baseThreshold);
         final Unit[] target = {null};
         final float[] best = {Float.MAX_VALUE};
 
@@ -60,7 +61,7 @@ public class MonkeyExecuteAbility extends Ability{
         Unit victim = target[0];
         Fx.explosion.at(victim.x, victim.y);
         PurgeService.purgeNow(victim, null);
-        if(MonkeyUpgrades.debug){
+        if(debug){
             Log.info("[Monkey] 猴子王处决 @ (血量 @/@, 阈值 @)",
                 victim.type.name, (int)victim.health(), (int)victim.maxHealth(), threshold);
         }
