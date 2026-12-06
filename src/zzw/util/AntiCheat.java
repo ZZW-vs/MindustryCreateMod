@@ -188,8 +188,9 @@ public class AntiCheat{
      */
     public static void purgeEntity(Entityc entity){
         if(entity == null) return;
+        if(!PurgeService.canMutate()) return;
 
-        PurgeService.annihilateEntity(entity);
+        PurgeService.purgeNow(entity, null);
 
         if(entity instanceof Unit unit){
             removeUnit(unit);

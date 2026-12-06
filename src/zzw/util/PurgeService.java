@@ -1,7 +1,9 @@
 package zzw.util;
 
+import arc.struct.ObjectSet;
 import arc.struct.Seq;
 import arc.util.Log;
+import arc.util.Time;
 import mindustry.Vars;
 import mindustry.entities.bullet.BulletType;
 import mindustry.gen.Building;
@@ -24,6 +26,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * 停控制器与武器 → 清本地隐藏状态 → 廉价击杀 → 复活封印后重试 →
  * 反射清隐藏台账 → 实体组硬摘除。调用方只负责决定"清理谁"和
  * "清理后如何记账" (例如炮台的短期压制名单)。</p>
+ *
+ * <p>运行时约束: 多人模式下只有服务端执行真正清理; 每 tick 默认最多立即处理
+ * {@link #maxPurgesPerTick} 个目标, 超出的进入队列, 避免齐射时集中反射造成卡顿。
+ * 需要只读排查时用 {@link #inspect(Entityc)} / {@link #dryRun(Entityc)}。</p>
  */
 public final class PurgeService{
 
@@ -37,13 +43,200 @@ public final class PurgeService{
 
     /** 静态台账清理的调试/压测开关。 */
     public static boolean debugWipeStatics = Boolean.getBoolean("zzw.debugWipeStatics");
+    /** 湮灭流程调试开关: -Dzzw.debugPurge=true 时打印目标、权限与入队/限流日志。 */
+    public static boolean debugPurge = Boolean.getBoolean("zzw.debugPurge");
     /** 压测累计: 调用次数 / 总耗时 (ns) / 峰值耗时 (ns) / 命中次数。 */
     public static long wipeCalls, wipeTotalNanos, wipeMaxNanos;
     public static int wipeHits;
 
+    /** 每 tick 最多立即执行的湮灭数; 超出的请求进入下一 tick 队列。 */
+    public static int maxPurgesPerTick = Math.max(1, Integer.getInteger("zzw.purgePerTick", 64));
+    private static final Seq<Request> queue = new Seq<>();
+    private static final ObjectSet<Entityc> queuedTargets = new ObjectSet<>();
+    private static int purgesThisTick;
+    private static float budgetTick = -1f;
+    private static boolean hooked;
+
     public static void resetWipeStats(){
         wipeCalls = wipeTotalNanos = wipeMaxNanos = 0L;
         wipeHits = 0;
+    }
+
+    /** 注册每 tick 的批量清理队列。幂等; TestMod 启动时调用。 */
+    public static void setup(){
+        if(hooked) return;
+        hooked = true;
+        arc.Events.run(mindustry.game.EventType.Trigger.update, PurgeService::update);
+        arc.Events.on(mindustry.game.EventType.ResetEvent.class, e -> clearQueue());
+    }
+
+    private static void clearQueue(){
+        queue.clear();
+        queuedTargets.clear();
+        purgesThisTick = 0;
+        budgetTick = -1f;
+    }
+
+    /** 每 tick 重置预算并处理队列。 */
+    public static void update(){
+        purgesThisTick = 0;
+        budgetTick = Time.time;
+        if(!canMutate()){
+            queue.clear();
+            queuedTargets.clear();
+            return;
+        }
+        if(queue.isEmpty()) return;
+
+        int limit = Math.min(queue.size, maxPurgesPerTick);
+        Seq<Request> rest = new Seq<>();
+        for(int i = 0; i < queue.size; i++){
+            Request request = queue.get(i);
+            if(i < limit){
+                queuedTargets.remove(request.target);
+                // 延迟执行可能遇到实体已被移除或 id 被复用; 只处理仍是同一个对象的目标
+                Entityc resolved = request.unit
+                    ? Groups.unit.getByID(request.id)
+                    : Groups.build.getByID(request.id);
+                if(resolved != null && resolved == request.target && resolved.id() == request.id){
+                    annihilateEntityNow(resolved, request.suppression);
+                    purgesThisTick++;
+                }
+            }else{
+                rest.add(request);
+            }
+        }
+        queue.clear();
+        queue.addAll(rest);
+    }
+
+    /**
+     * 服务端权限门控: 多人模式下只有服务端真正修改实体组/血量。
+     * 客户端只接收服务端同步结果, 避免本地先删导致幽灵单位或双份伤害。
+     */
+    public static boolean canMutate(){
+        return !Vars.net.client();
+    }
+
+    /**
+     * 只读报告: 不击杀、不改血量、不入队。
+     *
+     * <p>DryRun 用于管理员排查"为什么这个单位杀不死", 或新玩法在决定是否处决前
+     * 先看目标状态。隐藏血量台账需要实际反射扫描才能确认, DryRun 不做这一步,
+     * 只报告目标自身可观测状态与封印状态。</p>
+     */
+    public static Report inspect(Entityc target){
+        Report r = new Report();
+        r.target = target;
+        r.mutationAllowed = canMutate();
+        if(target == null){
+            r.kind = "none";
+            r.note = "target=null";
+            return r;
+        }
+
+        r.id = target.id();
+        if(target instanceof Unit u){
+            r.kind = "unit";
+            r.type = u.type == null ? "?" : u.type.name;
+            r.team = u.team == null ? "?" : u.team.name;
+            r.health = u.health();
+            r.maxHealth = u.maxHealth();
+            r.added = u.isAdded();
+            r.dead = u.dead;
+            r.sealed = PurgeSeal.peek(u);
+            r.permanentSeal = PurgeSeal.isPermanent(u);
+        }else if(target instanceof Building b){
+            r.kind = "building";
+            r.type = b.block == null ? "?" : b.block.name;
+            r.team = b.team == null ? "?" : b.team.name;
+            r.health = b.health;
+            r.maxHealth = b.maxHealth();
+            r.added = b.isValid();
+            r.dead = b.health <= 0f;
+        }else{
+            r.kind = target.getClass().getSimpleName();
+            r.note = "unsupported entity type";
+            return r;
+        }
+
+        r.queued = queuedTargets.contains(target);
+        r.note = !r.mutationAllowed ? "client read-only"
+            : r.dead && !r.added ? "already removed"
+            : r.queued ? "queued for purge"
+            : r.sealed ? (r.permanentSeal ? "sealed (permanent)" : "sealed")
+            : "would run purge chain";
+        return r;
+    }
+
+    /** DryRun 别名。 */
+    public static Report dryRun(Entityc target){
+        Report report = inspect(target);
+        if(debugPurge) Log.info("[PurgeService] dryRun @", report);
+        return report;
+    }
+
+    /** 报告 + 可选执行: dryRun=true 时只返回报告。 */
+    public static Report purge(Entityc target, boolean dryRun){
+        Report report = inspect(target);
+        if(!dryRun) annihilateEntity(target);
+        return report;
+    }
+
+    public static class Report{
+        public Entityc target;
+        public String kind = "?";
+        public int id = -1;
+        public String type = "?";
+        public String team = "?";
+        public float health, maxHealth;
+        public boolean added, dead, sealed, permanentSeal, mutationAllowed, queued;
+        public String note = "";
+
+        @Override
+        public String toString(){
+            return "PurgeReport{" + kind + " id=" + id + " type=" + type
+                + " team=" + team + " health=" + health + "/" + maxHealth
+                + " added=" + added + " dead=" + dead
+                + " sealed=" + sealed + (permanentSeal ? "(permanent)" : "")
+                + " canMutate=" + mutationAllowed + " queued=" + queued
+                + " note=" + note + "}";
+        }
+    }
+
+    private static class Request{
+        Entityc target;
+        Suppression suppression;
+        int id;
+        boolean unit;
+    }
+
+    private static void enqueue(Entityc target, Suppression suppression){
+        if(target == null) return;
+        if(!(target instanceof Unit) && !(target instanceof Building)) return;
+        setup();
+        if(!queuedTargets.add(target)) return;
+        Request request = new Request();
+        request.target = target;
+        request.suppression = suppression;
+        request.id = target.id();
+        request.unit = target instanceof Unit;
+        queue.add(request);
+        if(debugPurge){
+            Log.info("[PurgeService] queued id=@ type=@ queue=@", target.id(),
+                target.getClass().getSimpleName(), queue.size);
+        }
+    }
+
+    /** 判断并消耗本 tick 的立即执行预算。 */
+    private static boolean consumeBudget(){
+        if(Time.time != budgetTick){
+            budgetTick = Time.time;
+            purgesThisTick = 0;
+        }
+        if(purgesThisTick >= maxPurgesPerTick) return false;
+        purgesThisTick++;
+        return true;
     }
 
     public static void annihilateEntity(Entityc e){
@@ -64,7 +257,7 @@ public final class PurgeService{
 
     /** 幽灵巡检的通用清理: 停控制器/清状态/击杀/硬摘除, 并交给调用方记账。 */
     public static void cleanupGhost(Unit u, Suppression onSuppress){
-        if(u == null) return;
+        if(u == null || !canMutate()) return;
         stopUnit(u);
         wipeHiddenState(u);
         killDirect(u);
@@ -80,10 +273,45 @@ public final class PurgeService{
      * 必须保持"绝大多数目标在第一层就结束"的开销特性。</p>
      */
     public static void annihilateEntity(Entityc e, Suppression onSuppress){
-        if(e instanceof Unit){
-            annihilateUnit((Unit)e, onSuppress);
-        }else if(e instanceof Building){
-            annihilateBuilding((Building)e);
+        if(e == null || queuedTargets.contains(e)) return;
+        if(!canMutate()){
+            logBlocked(e);
+            return;
+        }
+        if(!consumeBudget()){
+            enqueue(e, onSuppress);
+            return;
+        }
+        annihilateEntityNow(e, onSuppress);
+    }
+
+    /**
+     * 强制立即执行, 不受每 tick 预算限制。
+     * 只给反作弊抹除、Boss 处决这类"必须当场生效"的调用方使用。
+     */
+    public static void purgeNow(Entityc e, Suppression onSuppress){
+        if(e == null || !canMutate()) return;
+        annihilateEntityNow(e, onSuppress);
+    }
+
+    private static void annihilateEntityNow(Entityc e, Suppression onSuppress){
+        if(e instanceof Unit unit){
+            annihilateUnitNow(unit, onSuppress);
+        }else if(e instanceof Building building){
+            annihilateBuildingNow(building);
+        }
+    }
+
+    private static void logBlocked(Entityc e){
+        if(debugPurge){
+            Log.info("[PurgeService] blocked on client id=@ type=@", e.id(), e.getClass().getSimpleName());
+        }
+    }
+
+    private static void logLayer(Unit u, int layer){
+        if(debugPurge){
+            Log.info("[PurgeService] erased id=@ type=@ layer=@", u.id(),
+                u.type == null ? "?" : u.type.name, layer);
         }
     }
 
@@ -93,8 +321,19 @@ public final class PurgeService{
      * <p>部分模组会重写建筑的 {@code kill()} 让建筑"打不死"; 地块抹除是最后兜底。</p>
      */
     public static void annihilateBuilding(Building b){
-        if(b == null) return;
+        if(b == null || queuedTargets.contains(b)) return;
+        if(!canMutate()){
+            logBlocked(b);
+            return;
+        }
+        if(!consumeBudget()){
+            enqueue(b, null);
+            return;
+        }
+        annihilateBuildingNow(b);
+    }
 
+    private static void annihilateBuildingNow(Building b){
         try{
             b.kill();
         }catch(Throwable ignored){
@@ -105,6 +344,11 @@ public final class PurgeService{
                 b.tile.remove();
             }catch(Throwable ignored){
             }
+        }
+
+        if(debugPurge){
+            Log.info("[PurgeService] erased building id=@ type=@", b.id,
+                b.block == null ? "?" : b.block.name);
         }
     }
 
@@ -132,8 +376,19 @@ public final class PurgeService{
      * @param u 要湮灭的单位
      */
     public static void annihilateUnit(Unit u, Suppression onSuppress){
-        if(u == null) return;
+        if(u == null || queuedTargets.contains(u)) return;
+        if(!canMutate()){
+            logBlocked(u);
+            return;
+        }
+        if(!consumeBudget()){
+            enqueue(u, onSuppress);
+            return;
+        }
+        annihilateUnitNow(u, onSuppress);
+    }
 
+    private static void annihilateUnitNow(Unit u, Suppression onSuppress){
         // ★ 第零层: 先停控制器和武器, 再清隐藏状态。
         //   必须在任何伤害/击杀之前完成, 否则对方的 AI/开火逻辑仍会在死亡后继续跑。
         //   控制器对象可能自己就是血量台账的持有者, 换掉之前先留一份引用。
@@ -155,6 +410,7 @@ public final class PurgeService{
         if(killDirect(u)){
             // 模组单位可能被外部逻辑重新加回实体组, 先挂进短期黑名单
             suppress(onSuppress, u);
+            logLayer(u, 1);
             return;
         }
 
@@ -162,6 +418,7 @@ public final class PurgeService{
         zzw.util.PurgeSeal.seal(u);
         if(killDirect(u)){
             suppress(onSuppress, u);
+            logLayer(u, 2);
             return;
         }
 
@@ -423,7 +680,7 @@ public final class PurgeService{
      * 全程不使用任何模组名或单位名, 只按类继承链与字段类型做通用清理。</p>
      */
     public static void annihilateStubbornUnit(Unit u, Suppression onSuppress){
-        if(u == null) return;
+        if(u == null || !canMutate()) return;
         if(!u.isAdded() && u.dead) return;
 
         try{
@@ -461,6 +718,7 @@ public final class PurgeService{
             // 挂进短期黑名单: 外部逻辑若再次把它加回实体组,
             // 后续 tick 会重新清理并移除, 直到黑名单到期。
             suppress(onSuppress, u);
+            logLayer(u, 3);
         }catch(Throwable ignored){
         }
     }

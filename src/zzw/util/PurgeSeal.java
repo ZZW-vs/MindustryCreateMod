@@ -93,6 +93,21 @@ public final class PurgeSeal{
         return true;
     }
 
+    /** 只读查询: 不清理过期条目, 供 DryRun/调试使用。 */
+    public static boolean peek(Unit u){
+        if(u == null) return false;
+        Seal s = sealed.get(u.id);
+        if(s == null) return false;
+        return s.permanent || Time.time - s.start <= s.duration;
+    }
+
+    /** 是否为永久封印。 */
+    public static boolean isPermanent(Unit u){
+        if(u == null) return false;
+        Seal s = sealed.get(u.id);
+        return s != null && s.permanent;
+    }
+
     /** 解除单个单位的封印 (调试/测试用)。 */
     public static void clear(Unit u){
         if(u != null) sealed.remove(u.id);

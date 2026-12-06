@@ -1337,6 +1337,8 @@ public class EndGameTurret extends PowerTurret {
          */
         protected void suppressTick(){
             if(suppressedIds.size == 0) return;
+            // 多人模式下只有服务端真正清理实体组/血量
+            if(!zzw.util.PurgeService.canMutate()) return;
 
             suppressScratch.clear();
             IntSeq ids = suppressedIds.keys().toArray();
