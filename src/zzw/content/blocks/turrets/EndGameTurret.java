@@ -12,8 +12,11 @@ import arc.math.geom.Position;
 import arc.math.geom.Vec2;
 import arc.struct.IntSeq;
 import arc.struct.Seq;
+import arc.util.Log;
 import arc.util.Time;
 import arc.util.Tmp;
+import arc.util.io.Reads;
+import arc.util.io.Writes;
 import mindustry.Vars;
 import mindustry.content.Fx;
 import mindustry.game.Team;
@@ -156,6 +159,25 @@ public class EndGameTurret extends PowerTurret {
     // 可能有上百个单位, 反射开销会直接拖慢帧率。这里把 "单位类 → 字段" 与
     // "单位类 → 外部模组类" 的查找结果缓存起来, 后续击杀只做一次 Map 查询。
     private static final Map<Class<?>, Map<String, Field>> fieldCache = new ConcurrentHashMap<>();
+
+    // ===== 静态台账清理的调试/压测开关 =====
+    /**
+     * {@code wipeAllModStatics} 调试开关。
+     *
+     * <p>打开方式: 启动参数加 {@code -Dzzw.debugWipeStatics=true}, 或在调试器里
+     * 直接把该字段置 true。打开后会记录每次清理的扫描规模、耗时与是否命中,
+     * 每 100 次调用输出一次均值/峰值汇总 (不改变清理逻辑本身)。</p>
+     */
+    public static boolean debugWipeStatics = Boolean.getBoolean("zzw.debugWipeStatics");
+    /** 压测累计: 调用次数 / 总耗时 (ns) / 峰值耗时 (ns) / 命中次数。 */
+    public static long wipeCalls, wipeTotalNanos, wipeMaxNanos;
+    public static int wipeHits;
+
+    /** 清空压测累计, 方便在游戏内分段统计。 */
+    public static void resetWipeStats(){
+        wipeCalls = wipeTotalNanos = wipeMaxNanos = 0L;
+        wipeHits = 0;
+    }
 
     /** 眼睛目标刷新计时器索引 (PU132 eyeTime)。 */
     protected int eyeTime = timers++;
@@ -851,6 +873,52 @@ public class EndGameTurret extends PowerTurret {
             }
 
             updateLightnings();
+        }
+
+        // ================= 存档持久化: 短期压制名单 =================
+
+        /**
+         * ★ 压制名单随存档写入, 防止存档/读档后被压制的单位"回魂"。
+         *
+         * <p>通过 {@link #version()} 把本建筑存档版本从 0 提升到 1: 新存档写入名单,
+         * 旧存档 (revision 0) 仍然按原格式读取, 不会因为多读字段导致后续建筑错位。</p>
+         */
+        @Override
+        public byte version(){
+            return 1;
+        }
+
+        @Override
+        public void write(Writes write){
+            super.write(write);
+
+            IntSeq keys = suppressedIds.keys().toArray();
+            int count = Math.max(0, Math.min(keys.size, maxSuppressed));
+            write.i(count);
+            for(int i = 0; i < count; i++){
+                int id = keys.get(i);
+                write.i(id);
+                write.f(suppressedIds.get(id));
+            }
+        }
+
+        @Override
+        public void read(Reads read, byte revision){
+            super.read(read, revision);
+
+            suppressedIds.clear();
+            suppressCursor = 0;
+            // revision 0 = 旧存档, 没有压制名单字段
+            if(revision < 1) return;
+
+            int count = Math.max(0, Math.min(read.i(), maxSuppressed));
+            for(int i = 0; i < count; i++){
+                int id = read.i();
+                float left = read.f();
+                if(id != 0 && left > 0f){
+                    suppressedIds.put(id, Math.min(left, suppressFrames));
+                }
+            }
         }
 
         /**
@@ -1931,12 +1999,16 @@ public class EndGameTurret extends PowerTurret {
         protected boolean wipeAllModStatics(Unit u){
             if(u == null) return false;
 
+            long startNanos = debugWipeStatics ? System.nanoTime() : 0L;
+            boolean firstScan = modLedgerCache == null;
+            int modCount = 0;
             boolean changed = false;
 
             // 1) 模组主类实例 (大量管理器把台账挂在主类对象上, 不是静态字段)
             try{
                 for(mindustry.mod.Mods.LoadedMod mod : Vars.mods.list()){
                     if(mod == null || mod.main == null) continue;
+                    modCount++;
                     changed |= wipeManagerState(mod.main, u, 0, new java.util.IdentityHashMap<>());
                 }
             }catch(Throwable ignored){
@@ -1968,6 +2040,27 @@ public class EndGameTurret extends PowerTurret {
                         }
                     }
                 }catch(Throwable ignored){
+                }
+            }
+
+            if(debugWipeStatics){
+                long elapsed = System.nanoTime() - startNanos;
+                wipeCalls++;
+                wipeTotalNanos += elapsed;
+                wipeMaxNanos = Math.max(wipeMaxNanos, elapsed);
+                if(changed) wipeHits++;
+
+                float ms = elapsed / 1_000_000f;
+                // 命中或单次超过 2ms 时逐条打印; 其余情况只在每 100 次时汇总, 避免刷屏
+                if(changed || elapsed >= 2_000_000L){
+                    Log.info("[EndGameTurret] wipeAllModStatics id=@ hit=@ mods=@ classes=@ firstScan=@ cost=@ms",
+                        u.id, changed, modCount, classes.size, firstScan, ms);
+                }
+                if(wipeCalls % 100 == 0){
+                    Log.info("[EndGameTurret] wipe 压测: calls=@ hits=@ avg=@ms max=@ms classes=@",
+                        wipeCalls, wipeHits,
+                        (wipeTotalNanos / 1_000_000f) / wipeCalls,
+                        wipeMaxNanos / 1_000_000f, classes.size);
                 }
             }
             return changed;
