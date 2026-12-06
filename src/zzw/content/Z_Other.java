@@ -4,7 +4,10 @@ import mindustry.content.Fx;
 import mindustry.content.Items;
 import mindustry.content.StatusEffects;
 import mindustry.entities.bullet.ShrapnelBulletType;
+import mindustry.gen.Bullet;
+import mindustry.gen.Hitboxc;
 import mindustry.gen.Sounds;
+import mindustry.gen.Unit;
 import mindustry.graphics.Pal;
 import mindustry.type.Category;
 import mindustry.type.ItemStack;
@@ -336,16 +339,17 @@ public class Z_Other {
             ammo(
                 Items.titanium, new ShrapnelBulletType(){{
                     length = 160f ; // 激光长度
-                    damage = 210f ; // 伤害
+                    damage = 200f ; // 伤害 (基准弹, 略降)
                     ammoMultiplier = 4f ; // 弹药倍率
                     width = 30f ; // 激光宽度
-                    reloadMultiplier = 1.3f ; // 重装倍率
+                    reloadMultiplier = 1.2f ; // 射速 ×1.2
                 }},
                 Items.thorium, new ShrapnelBulletType(){{
                     length = 160f ; // 激光长度
                     damage = 273f ; // 伤害 (明确低于巨浪合金一档, 靠击退+溅射补手感)
                     ammoMultiplier = 5f ; // 弹药倍率
                     width = 30f ; // 激光宽度
+                    reloadMultiplier = 1.4f ; // 射速 ×1.4
                     toColor = Pal.thoriumPink ; // 颜色
                     shootEffect = smokeEffect = zzw.content.units.effects.CombatFx.muzzleFlashSmoke ; // 特效
                     knockback = 4f ; // 钍=重金属: 击退目标
@@ -368,12 +372,12 @@ public class Z_Other {
                     lightningColor = Pal.surge ; // 闪电颜色
                 }},
                 Items.plastanium, new ShrapnelBulletType(){{
-                    range = 137 ;
+                    rangeChange = 32f ; // 攻击距离 +4 格 (1 格 = 8 单位)
                     length = 180f ; // 激光长度 (最长)
                     damage = 147f ; // 伤害 (最低档)
                     ammoMultiplier = 7f ; // 弹药倍率
                     width = 25f ; // 激光宽度 (较细)
-                    reloadMultiplier = 0.8f ; // 射速最快
+                    reloadMultiplier = 0.8f ; // 射速 ×0.8
                     speed = 2f ; // 飞行速度更快
                     lifetime = 30f ; // 生命时间最长
                     toColor = Pal.plastanium; // 颜色
@@ -389,14 +393,22 @@ public class Z_Other {
                     damage = 567f ; // 伤害 (全档最高, ~1.4× 电镀弹)
                     ammoMultiplier = 8f ; // 弹药倍率 (最高)
                     width = 32f ; // 激光宽度 (最粗)
-                    reloadMultiplier = 1.3f ; // 重装倍率 (与钍持平, 高伤换射速)
+                    reloadMultiplier = 0.8f ; // 射速 ×0.8
                     toColor = UnityPal.dirium ; // 迪里姆浅绿
                     shootEffect = smokeEffect = zzw.content.units.effects.CombatFx.muzzleFlashSmoke ; // 特效
                     buildingDamageMultiplier = 0.2f ; // 对建筑减伤80% (对单位特化)
-                    status = StatusEffects.burning ; // 迪里姆=坩埚熔炼产物: 点燃目标 (热系, 与电镀的麻痹区分)
-                    statusDuration = 120f ; // 燃烧持续 2 秒
+                    status = StatusEffects.corroded ; // 中毒: 持续腐蚀伤害
+                    statusDuration = 120f ; // 中毒持续 2 秒
                     hitEffect = zzw.content.units.effects.CombatFx.laserHitBlast ; // 击中特效
-                }}
+                }
+                    @Override
+                    public void hitEntity(Bullet b, Hitboxc entity, float health){
+                        super.hitEntity(b, entity, health);
+                        if(entity instanceof Unit unit){
+                            unit.apply(StatusEffects.slow, 120f) ; // 缓慢: 持续 2 秒
+                        }
+                    }
+                }
             );
             // 存储冷却时间
             depositCooldown = 1.0f ;
