@@ -58,17 +58,17 @@ public class Z_Other {
                 }},
                 Items.thorium, new ShrapnelBulletType(){{
                     length = 105f ; // 激光长度
-                    damage = 110f ; // 伤害 (≈巨浪合金, 差距由击退+溅射补足)
+                    damage = 75f ; // 伤害 (明确低于巨浪合金一档, 靠击退+溅射补手感)
                     ammoMultiplier = 5f ; // 弹药倍率
                     width = 13f ; // 激光宽度
                     toColor = Pal.thoriumPink ; // 颜色
                     shootEffect = smokeEffect = zzw.content.units.effects.CombatFx.muzzleFlashSmoke ; // 特效
                     knockback = 3f ; // 钍=重金属: 击退目标
-                    splashDamage = 27f ; splashDamageRadius = 12f ; // 重击小范围溅射 (伤害的 ~25%)
+                    splashDamage = 19f ; splashDamageRadius = 12f ; // 重击小范围溅射 (伤害的 ~25%)
                 }},
                 Items.surgeAlloy, new ShrapnelBulletType(){{
                     length = 105f ; // 激光长度
-                    damage = 115f ; // 伤害
+                    damage = 110f ; // 伤害 (明确高于钍一档)
                     ammoMultiplier = 6f ; // 弹药倍率
                     width = 13f ; // 激光宽度
                     toColor = Pal.surge ; // 颜色
@@ -85,7 +85,7 @@ public class Z_Other {
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 97f ;
                     length = 115f ; // 激光长度 (最长)
-                    damage = 46f ; // 伤害 (最低)
+                    damage = 41f ; // 伤害 (最低档)
                     ammoMultiplier = 7f ; // 弹药倍率
                     width = 10f ; // 激光宽度 (最细)
                     reloadMultiplier = 0.8f ; // 射速最快
@@ -101,7 +101,7 @@ public class Z_Other {
                 }},
                 Z_Items.dirium, new ShrapnelBulletType(){{
                     length = 105f ; // 激光长度 (同钢系)
-                    damage = 175f ; // 伤害 (全档最高, ~1.5× 电镀弹)
+                    damage = 157f ; // 伤害 (全档最高, ~1.4× 电镀弹)
                     ammoMultiplier = 8f ; // 弹药倍率 (最高)
                     width = 14f ; // 激光宽度 (最粗)
                     reloadMultiplier = 1.3f ; // 重装倍率 (与钍持平, 高伤换射速)
@@ -153,17 +153,17 @@ public class Z_Other {
                 }},
                 Items.thorium, new ShrapnelBulletType(){{
                     length = 150f ; // 激光长度
-                    damage = 236f ; // 伤害 (≈巨浪合金, 差距由击退+溅射补足)
+                    damage = 166f ; // 伤害 (明确低于巨浪合金一档, 靠击退+溅射补手感)
                     ammoMultiplier = 5f ; // 弹药倍率
                     width = 34f ; // 激光宽度
                     toColor = Pal.thoriumPink ; // 颜色
                     shootEffect = smokeEffect = zzw.content.units.effects.CombatFx.muzzleFlashSmoke ; // 特效
                     knockback = 4f ; // 钍=重金属: 击退目标
-                    splashDamage = 59f ; splashDamageRadius = 14f ; // 重击小范围溅射 (伤害的 ~25%)
+                    splashDamage = 42f ; splashDamageRadius = 14f ; // 重击小范围溅射 (伤害的 ~25%)
                 }},
                 Items.surgeAlloy, new ShrapnelBulletType(){{
                     length = 150f ; // 激光长度
-                    damage = 248f ; // 伤害
+                    damage = 243f ; // 伤害 (明确高于钍一档)
                     ammoMultiplier = 6f ; // 弹药倍率
                     width = 34f ; // 激光宽度
                     toColor = Pal.surge ; // 颜色
@@ -180,7 +180,7 @@ public class Z_Other {
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 147f ;
                     length = 160f ; // 激光长度 (最长)
-                    damage = 98f ; // 伤害 (最低)
+                    damage = 90f ; // 伤害 (最低档)
                     ammoMultiplier = 7f ; // 弹药倍率
                     width = 28f ; // 激光宽度 (较细)
                     reloadMultiplier = 0.8f ; // 射速最快
@@ -196,7 +196,7 @@ public class Z_Other {
                 }},
                 Z_Items.dirium, new ShrapnelBulletType(){{
                     length = 150f ; // 激光长度 (同钢系)
-                    damage = 380f ; // 伤害 (全档最高, ~1.5× 电镀弹)
+                    damage = 346f ; // 伤害 (全档最高, ~1.4× 电镀弹)
                     ammoMultiplier = 8f ; // 弹药倍率 (最高)
                     width = 36f ; // 激光宽度 (最粗)
                     reloadMultiplier = 1.3f ; // 重装倍率 (与钍持平, 高伤换射速)
@@ -248,17 +248,17 @@ public class Z_Other {
                 }},
                 Items.thorium, new ShrapnelBulletType(){{
                     length = 120f ; // 激光长度
-                    damage = 130f ; // 伤害 (≈巨浪合金, 差距由击退+溅射补足)
+                    damage = 99f ; // 伤害 (明确低于巨浪合金一档, 靠击退+溅射补手感)
                     ammoMultiplier = 5f ; // 弹药倍率
                     width = 18f ; // 激光宽度
                     toColor = Pal.thoriumPink ; // 颜色
                     shootEffect = smokeEffect = zzw.content.units.effects.CombatFx.muzzleFlashSmoke ; // 特效
                     knockback = 3f ; // 钍=重金属: 击退目标
-                    splashDamage = 32f ; splashDamageRadius = 12f ; // 重击小范围溅射 (伤害的 ~25%)
+                    splashDamage = 25f ; splashDamageRadius = 12f ; // 重击小范围溅射 (伤害的 ~25%)
                 }},
                 Items.surgeAlloy, new ShrapnelBulletType(){{
                     length = 120f ; // 激光长度
-                    damage = 137f ; // 伤害
+                    damage = 144f ; // 伤害 (明确高于钍一档)
                     ammoMultiplier = 6f ; // 弹药倍率
                     width = 18f ; // 激光宽度
                     toColor = Pal.surge ; // 颜色
@@ -275,7 +275,7 @@ public class Z_Other {
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 122f ;
                     length = 130f ; // 激光长度 (最长)
-                    damage = 64f ; // 伤害 (最低)
+                    damage = 53f ; // 伤害 (最低档)
                     ammoMultiplier = 7f ; // 弹药倍率
                     width = 15f ; // 激光宽度 (较细)
                     reloadMultiplier = 0.8f ; // 射速最快
@@ -291,7 +291,7 @@ public class Z_Other {
                 }},
                 Z_Items.dirium, new ShrapnelBulletType(){{
                     length = 120f ; // 激光长度 (同钢系)
-                    damage = 210f ; // 伤害 (全档最高, ~1.5× 电镀弹)
+                    damage = 205f ; // 伤害 (全档最高, ~1.4× 电镀弹)
                     ammoMultiplier = 8f ; // 弹药倍率 (最高)
                     width = 19f ; // 激光宽度 (最粗)
                     reloadMultiplier = 1.3f ; // 重装倍率 (与钍持平, 高伤换射速)
@@ -343,17 +343,17 @@ public class Z_Other {
                 }},
                 Items.thorium, new ShrapnelBulletType(){{
                     length = 160f ; // 激光长度
-                    damage = 345f ; // 伤害 (≈巨浪合金, 差距由击退+溅射补足)
+                    damage = 273f ; // 伤害 (明确低于巨浪合金一档, 靠击退+溅射补手感)
                     ammoMultiplier = 5f ; // 弹药倍率
                     width = 30f ; // 激光宽度
                     toColor = Pal.thoriumPink ; // 颜色
                     shootEffect = smokeEffect = zzw.content.units.effects.CombatFx.muzzleFlashSmoke ; // 特效
                     knockback = 4f ; // 钍=重金属: 击退目标
-                    splashDamage = 86f ; splashDamageRadius = 16f ; // 重击小范围溅射 (伤害的 ~25%)
+                    splashDamage = 68f ; splashDamageRadius = 16f ; // 重击小范围溅射 (伤害的 ~25%)
                 }},
                 Items.surgeAlloy, new ShrapnelBulletType(){{
                     length = 160f ; // 激光长度
-                    damage = 362f ; // 伤害
+                    damage = 399f ; // 伤害 (明确高于钍一档)
                     ammoMultiplier = 6f ; // 弹药倍率
                     width = 30f ; // 激光宽度
                     toColor = Pal.surge ; // 颜色
@@ -370,7 +370,7 @@ public class Z_Other {
                 Items.plastanium, new ShrapnelBulletType(){{
                     range = 137 ;
                     length = 180f ; // 激光长度 (最长)
-                    damage = 182f ; // 伤害 (最低)
+                    damage = 147f ; // 伤害 (最低档)
                     ammoMultiplier = 7f ; // 弹药倍率
                     width = 25f ; // 激光宽度 (较细)
                     reloadMultiplier = 0.8f ; // 射速最快
@@ -386,7 +386,7 @@ public class Z_Other {
                 }},
                 Z_Items.dirium, new ShrapnelBulletType(){{
                     length = 160f ; // 激光长度 (同钢系)
-                    damage = 560f ; // 伤害 (全档最高, ~1.5× 电镀弹)
+                    damage = 567f ; // 伤害 (全档最高, ~1.4× 电镀弹)
                     ammoMultiplier = 8f ; // 弹药倍率 (最高)
                     width = 32f ; // 激光宽度 (最粗)
                     reloadMultiplier = 1.3f ; // 重装倍率 (与钍持平, 高伤换射速)
