@@ -12,6 +12,7 @@ import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.meta.Env;
 import zzw.content.blocks.turrets.BoostItemTurret;
 import zzw.content.blocks.turrets.ShootBarrelSpread;
+import zzw.content.blocks.turrets.TurretRangeUtil;
 import zzw.content.graphics.UnityPal;
 
 // 雷光系炮台升级线: Smite(雷罚) → Rift(破空) / RiftPro(破空Pro) → Fracture(裂电)
@@ -400,5 +401,16 @@ public class Z_Other {
             // 存储冷却时间
             depositCooldown = 1.0f ;
         }};
+    }
+
+    /**
+     * 射程统一校准: 保持手工设定的 range 不变, 只把每一档 ShrapnelBulletType
+     * 的 length 同步到"显示圈 + 余量", 避免出现圈内打不到/圈外能打到的偏差。
+     */
+    public static void applyRanges(){
+        TurretRangeUtil.set(smite, smite.range);
+        TurretRangeUtil.set(rift, rift.range);
+        TurretRangeUtil.set(rift_pro, rift_pro.range);
+        TurretRangeUtil.set(fracture, fracture.range);
     }
 }

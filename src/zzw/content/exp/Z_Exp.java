@@ -599,7 +599,7 @@ public class Z_Exp {
             shootSound = zzw.content.Z_Sounds.singularityShoot;
 
             // PU132 UnityBullets.branchLaser: 激光 + 3 发分裂碎片
-            shootType = new ExpLaserBulletType(140f, 76f){{
+            shootType = new ExpLaserBulletType(160f, 76f){{
                 colors = new Color[]{
                         Pal.lancerLaser.cpy().lerp(Pal.sapBullet, 0.5f).a(0.4f),
                         Pal.lancerLaser.cpy().lerp(Pal.sapBullet, 0.5f),
@@ -616,7 +616,8 @@ public class Z_Exp {
                 fragBullet = branchLaserFrag;
                 maxRange = 150f + 2f * 30f;   // PU132: 计入射程增长
                 damageInc = 6f;
-                lengthInc = 2f;
+                // ★ 射程口径: 基础长度对齐 range(150)+余量, 升级增幅对齐 range 的 +3.5/级
+                lengthInc = 2.2f;
                 fromColor = Pal.lancerLaser.cpy().lerp(Pal.sapBullet, 0.5f);
                 toColor = Pal.sapBullet;
             }};
@@ -660,7 +661,7 @@ public class Z_Exp {
             shootSound = Sounds.shootLaser;
 
             // GeyserLaserBulletType: 激光命中后生成 GeyserBulletType 喷泉
-            shootType = new GeyserLaserBulletType(185f, 30f){{
+            shootType = new GeyserLaserBulletType(190f, 30f){{
                 geyser = new GeyserBulletType(400f, 10f){{
                     radius = 25f;
                 }};
@@ -677,7 +678,7 @@ public class Z_Exp {
         btLaserTurret = new ExpPowerTurret("bt-laser-turret"){{
             requirements(Category.turret, ItemStack.with(Items.surgeAlloy, 80, Z_Items.steel, 120, Z_Items.dirium, 70));
             size = 4;
-            health = 2400;
+            health = 2800;  // ★ 梯度调整: 2400 → 2800 (4 格档, 与 PU132 原值一致, 不再低于 3 格 swarm)
 
             reload = 90f;
             coolantMultiplier = 2f;

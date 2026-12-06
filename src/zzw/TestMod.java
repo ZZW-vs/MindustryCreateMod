@@ -204,6 +204,8 @@ public class TestMod extends Mod{
         Z_Turrets.loadImber();
 
         // koruh 派系经验炮台 (8): laser-turret ~ inferno (PU132 顺序)
+        // ★ 经验炮台的射程由 ExpTurret.rangeField 按等级驱动, 不参与
+        //   TurretRangeUtil 的固定射程校准; 激光长度由 ExpLaserBulletType.lengthInc 随等级增长。
         Z_Exp.loadTurrets();
 
         // monolith 派系 (14, PU132 交错顺序):
@@ -276,6 +278,8 @@ public class TestMod extends Mod{
         //   必须在 Z_TechTree.load() 之前: 科技树会引用这些字段挂树,
         //   若在挂树之后才创建, 字段还是 null → 加载期 NPE 崩溃
         Z_Other.load();
+        // 雷光系同样需要把 ShrapnelBulletType 的实际激光长度同步到显示射程
+        Z_Other.applyRanges();
 
         // ★ 科技树 (必须最后: 把全部 PU 内容挂到原版科技树, 引用所有内容类)
         // 研究制 (2026-10): 挂树内容需研究解锁; 扭矩/坩埚/经验系等未挂树内容兜底直接解锁

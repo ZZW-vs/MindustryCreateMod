@@ -3,6 +3,7 @@ package zzw.content.blocks.turrets;
 import mindustry.entities.bullet.BulletType;
 import mindustry.entities.bullet.ContinuousBulletType;
 import mindustry.entities.bullet.LaserBulletType;
+import mindustry.entities.bullet.ShrapnelBulletType;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.blocks.defense.turrets.PowerTurret;
 import mindustry.world.blocks.defense.turrets.Turret;
@@ -87,6 +88,11 @@ public final class TurretRangeUtil{
             laser.length = target;
             return;
         }
+        // 雷光系 (ShrapnelBulletType) 用 length 决定实际突刺距离, 没有 speed*lifetime
+        if(type instanceof ShrapnelBulletType shrapnel){
+            shrapnel.length = target;
+            return;
+        }
         if(type instanceof ContinuousBulletType continuous){
             continuous.length = target;
             return;
@@ -119,6 +125,7 @@ public final class TurretRangeUtil{
         if(type instanceof PointBlastLaserBulletType laser) return laser.length;
         if(type instanceof BeamBulletType beam) return beam.length;
         if(type instanceof LaserBulletType laser) return laser.length;
+        if(type instanceof ShrapnelBulletType shrapnel) return shrapnel.length;
         if(type instanceof ContinuousBulletType continuous) return continuous.length;
 
         if(type.speed <= 0.001f) return type.range;
