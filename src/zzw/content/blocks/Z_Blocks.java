@@ -132,6 +132,8 @@ public class Z_Blocks {
     public static zzw.content.blocks.production.SoulGenericCrafter monolithAlloyForge;
     /** 偏转光环: 只拨偏敌方实体子弹的电子战装置 (不吸收伤害、不破碎) */
     public static zzw.content.blocks.defense.DeflectorAura deflectorAura;
+    /** 禁复活场: 持续给圈内敌人打复活封印 */
+    public static zzw.content.blocks.defense.NullField nullField;
 
     // ===== PU_V8 移植: 地板 =====
     public static Floor electroTile;
@@ -163,6 +165,7 @@ public class Z_Blocks {
         createReinforcer();
         createSoulFactories();
         createMonolithDefense();
+        createNullField();
         createRecursiveReconstructor();
         registerEventListeners();
     }
@@ -624,6 +627,25 @@ public class Z_Blocks {
             speedMultiplier = 0.86f;
             maxPerPulse = 8;
             pulseTime = 5f;
+        }};
+    }
+
+    /** 禁复活场: 范围封印, 圈内死亡的单位无法复活。 */
+    private static void createNullField() {
+        nullField = new zzw.content.blocks.defense.NullField("null-field"){{
+            requirements(Category.effect, ItemStack.with(
+                Items.silicon, 120,
+                Items.titanium, 80,
+                Z_Items.steel, 40,
+                Z_Items.dirium, 8
+            ));
+            size = 2;
+            health = 900;
+            armor = 4f;
+            range = 10f * mindustry.Vars.tilesize;
+            sealDuration = 90f;
+            pulseTime = 5f;
+            maxPerPulse = 48;
         }};
     }
 

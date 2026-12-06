@@ -1,6 +1,7 @@
 package zzw.util;
 
 import arc.struct.IntMap;
+import arc.struct.IntSeq;
 import arc.util.Log;
 import arc.util.Time;
 import mindustry.gen.Unit;
@@ -116,6 +117,22 @@ public final class PurgeSeal{
     /** 清空全部封印 (世界重置时调用, 避免 id 复用到下一局)。 */
     public static void clearAll(){
         sealed.clear();
+    }
+
+    /** 清理过期封印, 避免禁复活场长期运行后表项堆积。 */
+    public static void cleanupExpired(){
+        if(sealed.size == 0) return;
+
+        IntSeq expired = new IntSeq();
+        for(IntMap.Entry<Seal> entry : sealed){
+            Seal s = entry.value;
+            if(!s.permanent && Time.time - s.start > s.duration){
+                expired.add(entry.key);
+            }
+        }
+        for(int i = 0; i < expired.size; i++){
+            sealed.remove(expired.get(i));
+        }
     }
 
     private static class Seal{

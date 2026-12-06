@@ -56,6 +56,7 @@ public final class PurgeService{
     private static int purgesThisTick;
     private static float budgetTick = -1f;
     private static boolean hooked;
+    private static int sealCleanupTimer;
 
     public static void resetWipeStats(){
         wipeCalls = wipeTotalNanos = wipeMaxNanos = 0L;
@@ -81,6 +82,10 @@ public final class PurgeService{
     public static void update(){
         purgesThisTick = 0;
         budgetTick = Time.time;
+        if(++sealCleanupTimer >= 120){
+            sealCleanupTimer = 0;
+            PurgeSeal.cleanupExpired();
+        }
         if(!canMutate()){
             queue.clear();
             queuedTargets.clear();
