@@ -113,7 +113,7 @@ public class EndInvisibleUnit extends UnitEntity implements zzw.content.Factionc
         super.update();
 
         // ★ 台账 > 0 时不允许停留在死亡/零血状态 (秒杀回溯; 只在异常时触发, 非每帧回溯)
-        if (antiCheat.lastHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
+        if (antiCheat.lastHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
             if (health > antiCheat.lastHealth) health = Math.min(maxHealth, antiCheat.lastHealth);
             if (health <= 0f) {
                 // 被异常清零时的回溯同样计入复活次数
@@ -257,7 +257,7 @@ public class EndInvisibleUnit extends UnitEntity implements zzw.content.Factionc
      */
     private boolean denyDeath() {
         // ★ 终局炮台封印: 被湮灭时不走任何复活逻辑
-        if (zzw.util.ReviveSeal.isSealed(this)) return false;
+        if (zzw.util.PurgeSeal.isSealed(this)) return false;
         // ★ 以哈希台账为准: 即使实体字段被秒杀/作弊清零, 内部还有血就回溯
         antiCheat.lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, antiCheat.lastHealth);
         if (antiCheat.lastHealth > 0f) {

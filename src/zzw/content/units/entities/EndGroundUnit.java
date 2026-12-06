@@ -140,7 +140,7 @@ public class EndGroundUnit extends LegsUnit implements zzw.content.Factionc {
         if (maxHealth < trueMaxHealth || Float.isNaN(maxHealth)) maxHealth = trueMaxHealth;
         trueMaxHealth = maxHealth;
         if (useDeathRevival()) {
-            if (trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) dead = false;
+            if (trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) dead = false;
         } else {
             // 不复活模式: 显示血量严格等于台账; 台账耗尽即真死
             trueHealth = Mathf.clamp(trueHealth, 0f, trueMaxHealth);
@@ -187,7 +187,7 @@ public class EndGroundUnit extends LegsUnit implements zzw.content.Factionc {
         // super.update() 后再次同步 (super 可能改了 health)
         // ★ 只钳制显示血量, 绝不把台账回写成显示血量 (旧 else 分支会让台账被
         //   原始伤害拖着归零, 造成复活时有时无)。秒杀清零时按台账回溯。
-        if (useDeathRevival() && trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
+        if (useDeathRevival() && trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
             if (this.health > trueHealth) this.health = Math.min(maxHealth, trueHealth);
             if (this.health <= 0f) this.health = Math.min(maxHealth, trueHealth);
             dead = false;
@@ -313,7 +313,7 @@ public class EndGroundUnit extends LegsUnit implements zzw.content.Factionc {
         // ★ 不复活模式: 台账耗尽即真死, 不进入任何死亡拒绝分支
         if (!useDeathRevival()) return false;
         // ★ 终局炮台封印: 被湮灭时不走任何复活逻辑
-        if (zzw.util.ReviveSeal.isSealed(this)) return false;
+        if (zzw.util.PurgeSeal.isSealed(this)) return false;
         // ★ 以哈希台账为准: 实体字段被秒杀/作弊清零时, 只要台账还有血就回溯
         trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
         if (trueHealth > 0f) {

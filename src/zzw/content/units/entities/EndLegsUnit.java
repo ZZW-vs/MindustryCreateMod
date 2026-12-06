@@ -125,7 +125,7 @@ public class EndLegsUnit extends UnitEntity implements zzw.content.Factionc {
         // ★ 血量双轨 (修正): 台账独立扣减, 不回充 health (同 EndGroundUnit)
         if (maxHealth < trueMaxHealth || Float.isNaN(maxHealth)) maxHealth = trueMaxHealth;
         trueMaxHealth = maxHealth;
-        if (trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) dead = false;
+        if (trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) dead = false;
 
         // 抗性衰减 (按单位配置参数 resistDuration, 无配置回退 6*60)
         float resistDuration = ac != null ? ac.resistDuration : 6f * 60f;
@@ -193,7 +193,7 @@ public class EndLegsUnit extends UnitEntity implements zzw.content.Factionc {
         //   旧实现的 else 分支每帧 trueHealth = health, 台账会被原始伤害拖着一起归零,
         //   kill()/destroy() 时台账已经 <= 0 → 复活时有时无。
         //   秒杀/作弊把 health 清零时, 只要内部台账还有血就回溯 (只在异常时触发)。
-        if (trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
+        if (trueHealth > 0f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
             if (this.health > trueHealth) this.health = Math.min(maxHealth, trueHealth);
             if (this.health <= 0f) this.health = Math.min(maxHealth, trueHealth);
             dead = false;
@@ -295,7 +295,7 @@ public class EndLegsUnit extends UnitEntity implements zzw.content.Factionc {
      */
     private boolean denyDeath() {
         // ★ 终局炮台封印: 被湮灭时不走任何复活逻辑
-        if (zzw.util.ReviveSeal.isSealed(this)) return false;
+        if (zzw.util.PurgeSeal.isSealed(this)) return false;
         // ★ 以哈希台账为准: 即使实体字段被秒杀/作弊清零, 内部还有血就回溯
         trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
         if (trueHealth > 0f) {

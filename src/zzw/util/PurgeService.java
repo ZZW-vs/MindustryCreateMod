@@ -118,7 +118,7 @@ public final class PurgeService{
      *       不依赖任何模组名或单位名;</li>
      *   <li><b>第一层 (极低成本)</b>: 血量归零 + 引擎 {@code kill → destroy → remove}。
      *       原版单位、绝大多数模组单位都在这一层就消失;</li>
-     *   <li><b>第二层 (低成本)</b>: 打上复活封印 {@link zzw.util.ReviveSeal} 后再走一次
+     *   <li><b>第二层 (低成本)</b>: 打上复活封印 {@link zzw.util.PurgeSeal} 后再走一次
      *       击杀链 —— 覆盖"会检查血量台账复活"的单位;</li>
      *   <li><b>第三层 (高成本, 反射)</b>: 只在单位仍然存活/仍在实体组里时启用 ——
      *       再次停止控制器、清除继承链状态、清空防秒杀字段、注入过量伤害,
@@ -159,7 +159,7 @@ public final class PurgeService{
         }
 
         // ★ 第二层: 复活封印后重试
-        zzw.util.ReviveSeal.seal(u);
+        zzw.util.PurgeSeal.seal(u);
         if(killDirect(u)){
             suppress(onSuppress, u);
             return;

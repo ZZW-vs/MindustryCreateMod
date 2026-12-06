@@ -84,9 +84,9 @@ import zzw.util.HueLabel;
  *       {@code absin(Time.time + offset*radDeg, ...)} 的相位算法不变;</li>
  *   <li>{@code Utils.trueEachBlock} → 项目内 {@link UnityUtils#trueEachBlock};</li>
  *   <li>{@code Utils.nearbyEnemySorted} → 项目内 {@link UnityUtils#nearbyEnemySorted};</li>
- *   <li>{@code AntiCheat.annihilateEntity} → 本类的 {@link #annihilateUnit}
- *       (通用反射清理: 停控制器/武器、清隐藏血量与复活台账、硬摘除 + 短期黑名单) +
- *       {@link #annihilateEntity} 统一入口;</li>
+ *   <li>{@code AntiCheat.annihilateEntity} → {@link zzw.util.PurgeService} 的统一击杀链
+ *       (停控制器/武器、清隐藏血量与复活台账、硬摘除), 本类只保留短期黑名单与
+ *       {@link #annihilateEntity} 委托入口;</li>
  *   <li>{@code SlowLightningType.create(...)} → 项目内自包含的
  *       {@link SlowLightning} (由本建筑在 {@code updateTile/draw} 中驱动)。</li>
  * </ul>
@@ -1374,7 +1374,7 @@ public class EndGameTurret extends PowerTurret {
                 zzw.util.PurgeService.stopUnit(u);
                 zzw.util.PurgeService.wipeHiddenState(u);
                 if(zzw.util.PurgeService.killDirect(u)) continue;
-                zzw.util.ReviveSeal.seal(u);
+                zzw.util.PurgeSeal.seal(u);
                 if(zzw.util.PurgeService.killDirect(u)) continue;
                 zzw.util.PurgeService.annihilateStubbornUnit(u, this::registerSuppression);
             }

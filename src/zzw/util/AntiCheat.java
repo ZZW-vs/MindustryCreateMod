@@ -36,7 +36,7 @@ import java.lang.reflect.Field;
  *   <li><b>BuildingQueue</b> —— 受保护建筑登记表 (与 {@link AntiCheatBuildings} 合并,
  *       后者现已委托到本类)。每 15 帧检查一次地块, 建筑被抹掉/被覆盖/被拆除时写回。</li>
  *   <li><b>EntitySampler</b> —— 血量采样。被采样实体若在一段时间内血量不降反升
- *       (且未被"已验证"排除), 累计 5 次后直接 {@link #annihilateEntity} 抹除,
+ *       (且未被"已验证"排除), 累计 5 次后走 {@link #purgeEntity} 抹除,
  *       用于反"锁血/回血"作弊。</li>
  *   <li><b>DisableRegenStatus</b> —— 流血 (禁回血) 状态。被标记的单位在持续时间内
  *       血量一旦上涨就被立刻扣回, 并播放 endRegenDisable 粒子。</li>
@@ -107,7 +107,7 @@ public class AntiCheat{
             // ★ 跨局清理: 哈希血量台账 / 复活封印按实体 id 索引, 不清理会残留到下一局,
             //   遇到 id 复用会读到上一局的旧血量 (错误复活/错误秒杀)。
             zzw.content.units.anticheat.EndHealthLedger.clear();
-            ReviveSeal.clearAll();
+            PurgeSeal.clearAll();
             lastTime = 0f;
         });
     }
@@ -176,6 +176,55 @@ public class AntiCheat{
             }
             // v160 的 Building 没有 sound 循环音效字段, 无需停止;
             // v160 added 为 protected, 只能反射置回 false (与 unit 分支一致)
+            setAddedFalse(building);
+        }
+    }
+
+    /**
+     * 反作弊抹除入口: 走 {@link PurgeService} 的完整击杀链, 再注销采样/保护登记。
+     *
+     * <p>与 {@link #annihilateEntity(Entityc, boolean)} 的区别: 本方法会真正
+     * 击杀/销毁目标; 后者只把实体从实体组剥离, 供切割特效继续绘制。</p>
+     */
+    public static void purgeEntity(Entityc entity){
+        if(entity == null) return;
+
+        PurgeService.annihilateEntity(entity);
+
+        if(entity instanceof Unit unit){
+            removeUnit(unit);
+            // 台账按实体 id 索引, 湮灭后必须注销, 否则 id 复用会读到残留血量
+            zzw.content.units.anticheat.EndHealthLedger.remove(unit);
+            setAddedFalse(unit);
+
+            try{
+                for(mindustry.entities.units.WeaponMount mount : unit.mounts){
+                    if(mount.bullet != null) mount.bullet = null;
+                    if(mount.sound != null) mount.sound.stop();
+                }
+            }catch(Throwable ignored){
+            }
+
+            try{
+                Groups.all.remove(unit);
+                Groups.draw.remove(unit);
+                Groups.sync.remove(unit);
+                Groups.unit.remove(unit);
+            }catch(Throwable ignored){
+            }
+
+            if(Vars.net.client()){
+                Vars.netClient.addRemovedEntity(unit.id);
+            }
+        }else if(entity instanceof Building building){
+            removeBuilding(building);
+            try{
+                Groups.build.remove(building);
+                if(building.tile != null && building.tile.build == building){
+                    building.tile.remove();
+                }
+            }catch(Throwable ignored){
+            }
             setAddedFalse(building);
         }
     }
@@ -353,9 +402,9 @@ public class AntiCheat{
                     if(ent.penalty >= maxSamplerPenalties){
                         Log.warn("[AntiCheat] 采样判定作弊, 抹除 id=@ health=@ last=@",
                             entity.id(), healthNow, ent.lastHealth);
-                        // ★ override=true: 同时清理豁免 id / 保护登记, 否则旧 id 会一直留在
-                        //   exclude 里, 后续复用该 id 的新单位会被误当成"已豁免"。
-                        annihilateEntity(entity, true);
+                        // ★ 走 PurgeService 完整击杀链, 并清理豁免 id / 保护登记,
+                        //   否则旧 id 会一直留在 exclude 里, 后续复用该 id 的新单位会被误当成"已豁免"。
+                        purgeEntity(entity);
                         samplerMap.remove(entity.id());
                         sampler.remove(ent);
                         return;

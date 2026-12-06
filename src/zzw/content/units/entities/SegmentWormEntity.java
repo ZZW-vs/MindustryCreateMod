@@ -455,7 +455,7 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
             // ★ End 虫: 台账独立, 只允许治疗抬高台账, 绝不允许显示血量把台账拉低。
             //   旧实现每帧 lastHealth = health, 台账会随原始伤害一起归零,
             //   导致 kill()/destroy() 时台账已不足 → 复活时有时无。
-            if (lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
+            if (lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
                 if (health > lastHealth) lastHealth = health;
                 if (health <= 0f) health = lastHealth;
                 dead = false;
@@ -798,7 +798,7 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
     @Override
     public void kill() {
         if (endCheat) lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
-        if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
+        if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
             revivesUsed++;
             // 还有血量时拒绝死亡，但不再增加大量抗性
             immunity += 100f;
@@ -832,7 +832,7 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
     @Override
     public void destroy() {
         if (endCheat) lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
-        if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.ReviveSeal.isSealed(this)) {
+        if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
             revivesUsed++;
             // ★ 复活表现 (PU132 EndComp): 只回充台账的 25% + 红色粒子蓄力特效
             immunity += 3500f;

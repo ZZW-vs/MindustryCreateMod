@@ -150,7 +150,7 @@ public class ThalassophobiaUnit extends DecorationUnitEntity implements WaterMov
     /** 死亡拒绝+复活: 台账未耗尽时播放红色蓄力特效并复活 */
     private boolean denyDeath() {
         // ★ 终局炮台封印: 被湮灭时不走任何复活逻辑
-        if (zzw.util.ReviveSeal.isSealed(this)) return false;
+        if (zzw.util.PurgeSeal.isSealed(this)) return false;
         // ★ 以哈希台账为准: 实体字段被秒杀/作弊清零时, 只要台账还有血就回溯
         trueHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, trueHealth);
         if (ac != null && trueHealth > 0f) {
