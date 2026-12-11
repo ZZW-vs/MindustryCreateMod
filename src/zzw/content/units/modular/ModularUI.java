@@ -578,20 +578,53 @@ class PartsEditorDialog extends BaseDialog{
     public ObjectMap<String, Seq<ModularPartType>> avalibleParts = new ObjectMap<>();
     boolean info = false;
 
+    /** 分类的显示顺序 (partMap 是哈希表, 不能直接拿它的迭代顺序). */
+    private static final Seq<String> categoryOrder = Seq.with(
+    PartCategories.miscUnit, PartCategories.movementUnit, PartCategories.weaponsUnit, PartCategories.specialUnit
+    );
+
+    /** 分类内部件的显示顺序: 从低级到高级, 炮台按强度排列. */
+    private static final Seq<String> partOrder = Seq.with(
+    //核心 小->大
+    "root-small", "root-medium", "root-large",
+    //甲板 小->大
+    "panel", "medium-panel", "large-panel",
+    "storage",
+    //引擎 小->大
+    "engine-small", "engine",
+    //轮子 小->大
+    "wheel-small", "wheel-medium", "wheel-large",
+    //履带 小->最大
+    "tracks-small", "tracks-large", "tank-tracks", "tank-tracks-large",
+    "differential",
+    //炮台 弱->强
+    "gun-bridge", "gun", "flamethrower", "grenade-launcher", "cannon", "point-defense", "howitzer", "arbiter",
+    "pipebomb", "pretender"
+    );
+
+    private static int orderOf(ModularPartType part){
+        int i = partOrder.indexOf(part.name);
+        return i < 0 ? Integer.MAX_VALUE : i;
+    }
+
     Cons<Table> partSelectBuilder = table -> {
         table.clearChildren();
         table.top();
         table.add(Core.bundle.get("ui.parts.select")).growX().left().color(Pal.gray);
 
-        for(ObjectMap.Entry<String, Seq<ModularPartType>> category : avalibleParts){
+        for(String cat : categoryOrder){
+            Seq<ModularPartType> parts = avalibleParts.get(cat);
+            if(parts == null || parts.isEmpty()){
+                continue;
+            }
             table.row();
-            table.add(Core.bundle.get("ui.parts.category." + category.key)).growX().left().color(Pal.accent);
+            table.add(Core.bundle.get("ui.parts.category." + cat)).growX().left().color(Pal.accent);
             table.row();
             table.image().growX().pad(5).padLeft(0).padRight(0).height(3).color(Pal.accent);
             table.row();
             table.table(list -> {
                 int i = 0;
-                for(ModularPartType part : category.value){
+                for(ModularPartType part : parts){
                     if(i != 0 && i % 5 == 0){
                         list.row();
                     }
@@ -759,11 +792,6 @@ class PartsEditorDialog extends BaseDialog{
 
     public void show(byte[] data, Cons<byte[]> modified, Func2<ModularConstructBuilder, Table, ModularPartStatMap> viewer, Boolf<ModularPartType> allowed){
         this.builder.paste(data);
-        leftSideBuilder.get(selectSide);
-        editorElement.setBuilder(this.builder);
-        this.consumer = modified::get;
-        this.infoViewer = viewer;
-        show();
 
         avalibleParts.clear();
         for(var part : ModularPartType.partMap){
@@ -775,6 +803,16 @@ class PartsEditorDialog extends BaseDialog{
             }
             avalibleParts.get(part.value.category).add(part.value);
         }
+        //partMap 是 IntMap, 迭代顺序不可控, 这里按显式顺序重排每个分类
+        for(var entry : avalibleParts){
+            entry.value.sort((a, b) -> Integer.compare(orderOf(a), orderOf(b)));
+        }
+
+        leftSideBuilder.get(selectSide);
+        editorElement.setBuilder(this.builder);
+        this.consumer = modified::get;
+        this.infoViewer = viewer;
+        show();
     }
 
     public static Func2<ModularConstructBuilder, Table, ModularPartStatMap> unitInfoViewer = (construct, table) -> {
@@ -802,7 +840,7 @@ class PartsEditorDialog extends BaseDialog{
         table.row();
         table.add("[lightgray]" + Stat.health.localized() + ":[accent] " + statmap.health).left().top();
         table.row();
-        float eff = Mathf.clamp(statmap.power / statmap.powerUsage);
+        float eff = Mathf.clamp(statmap.power / statmap.powerUsage, 0, 1.25f);
         String color = "[green]";
         if(eff < 0.7){
             color = "[red]";
@@ -813,7 +851,7 @@ class PartsEditorDialog extends BaseDialog{
 
         table.add("[lightgray]" + Stat.powerUse.localized() + ": " + color + Strings.fixed(statmap.powerUsage, 1) + "/" + statmap.power).left().top();
         table.row();
-        table.add("[lightgray]" + Core.bundle.get("ui.parts.stat.efficiency") + ": " + color + Strings.fixed(Mathf.clamp(eff) * 100, 1) + "%").left().top();
+        table.add("[lightgray]" + Core.bundle.get("ui.parts.stat.efficiency") + ": " + color + Strings.fixed(eff * 100, 1) + "%").left().top();
         table.row();
         table.add("[lightgray]" + Core.bundle.get("ui.parts.stat.weight") + ":[accent] " + mass).left().top();
 

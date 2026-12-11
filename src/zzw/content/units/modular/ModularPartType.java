@@ -11,7 +11,6 @@ import mindustry.gen.*;
 import mindustry.graphics.*;
 import mindustry.type.*;
 import mindustry.ui.*;
-import mindustry.ui.dialogs.*;
 import mindustry.world.meta.*;
 import mindustry.world.Block;
 
@@ -108,8 +107,8 @@ public class ModularPartType implements Displayable{
         icon = Core.atlas.find(prefix + "-icon");
         top = getPartSprites(prefix, variants);
         outline = getPartSprites(prefix + "-outline", variants);
-        //武器挂载没有 top 贴图, 但会由 drawEditorTop 画武器本体, 不能再用图标占位
-        iconOnly = !drawsTop && top[0] == Core.atlas.find("create-part-empty");
+        //没有 top 贴图的部件(含仲裁者这类超大炮台)统一用图标占位, 否则蓝图里只剩一片空白
+        iconOnly = top[0] == Core.atlas.find("create-part-empty");
 
         cell = new TextureRegion[]{
         getPartSprite(prefix + "-cell-side"),
@@ -298,7 +297,6 @@ public class ModularPartType implements Displayable{
             header.labelWrap(() -> Core.bundle.get("part." + name))
             .left().width(190f).padLeft(5);
             header.add().growX();
-            header.button("?", Styles.flatBordert, this::showInfo).size(8 * 5).padTop(-5).padRight(-5).right().grow().name("blockinfo");
         });
         table.row();
         table.table(req -> {
@@ -308,17 +306,6 @@ public class ModularPartType implements Displayable{
                 req.add(new ItemDisplay(stack.item, stack.amount, false)).padRight(5);
             }
         }).growX().left().margin(3);
-    }
-
-    /** PU 原版这里调用 Unity.ui.partinfo.show(this), 本仓库没有 partinfo, 用同样的内容做一个介绍面板. */
-    public void showInfo(){
-        BaseDialog dialog = new BaseDialog(Core.bundle.get("part." + name));
-        dialog.cont.pane(t -> {
-            t.top().left();
-            displayInfo(t);
-        }).width(420f).maxHeight(Core.graphics.getHeight() * 0.75f);
-        dialog.buttons.button("@ok", dialog::hide).size(130f, 60f);
-        dialog.show();
     }
 
     public void displayTooltip(Table tip){

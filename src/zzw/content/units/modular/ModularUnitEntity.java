@@ -185,7 +185,7 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
         Log.info(statmap);
         float power = statmap.power;
         float poweruse = statmap.powerUsage;
-        float eff = Mathf.clamp(power / poweruse, 0, 1);
+        float eff = Mathf.clamp(power / poweruse, 0, 1.25f);
 
         float hratio = Mathf.clamp(this.health / this.maxHealth);
         this.maxHealth = statmap.health;
@@ -365,8 +365,9 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
         boolean isZero = vec.isZero();
 
         if(differentialSteer && Math.abs(Angles.angleDist(rotation, vecangle)) > rotateSpeed * 16 && !isZero){
-            moveAt(Tmp.v2.trns(rotation, 0));
-            rotateVel = Angles.moveToward(rotation, vecangle, 16 * speed * Math.max(Time.delta, 1) / hitSize()) - rotation;
+            //原地转向时主动制动, 否则旧速度会让履带车在没转正前继续向侧面滑
+            vel.approachDelta(Tmp.v2.setZero(), Math.max(speed, 0.5f) * 0.15f);
+            rotateVel = Angles.moveToward(rotation, vecangle, 20 * speed * Math.max(Time.delta, 1) / hitSize()) - rotation;
             rotation += rotateVel;
         }else{
             moveAt(Tmp.v2.trns(rotation, vec.len()));
@@ -380,7 +381,11 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
             rotateVel *= 0.8f;
             steerAngle *= 0.8f;
         }else{
-            steerAngle = steerAngle(rotation, vecangle);
+            steerAngle = Mathf.lerpDelta(steerAngle, steerAngle(rotation, vecangle), 0.25f);
+            //履带/轮式车辆只沿车头方向滚动, 去掉横向速度, 避免平移
+            float dx = Angles.trnsx(rotation, 1f), dy = Angles.trnsy(rotation, 1f);
+            float along = vel.x * dx + vel.y * dy;
+            vel.set(dx * along, dy * along);
         }
     }
 

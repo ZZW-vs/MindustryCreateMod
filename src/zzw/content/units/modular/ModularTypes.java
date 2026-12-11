@@ -146,7 +146,8 @@ class ModularWheelType extends ModularPartType{
         Vec2 pos = new Vec2(part.cx * partSize, part.cy * partSize);
         transform.transform(pos);
 
-        transform.drawRect(outline[0], part.cx * partSize, part.cy * partSize);
+        //轮辋也要跟着转向角一起转, 否则只有履带纹理在偏转, 轮子本体看起来不动
+        transform.drawRect(outline[0], part.cx * partSize, part.cy * partSize, rotationOffset);
         drawTreads(pos.x, pos.y, partSize, transform.getRotation() - 90 + rotationOffset, driveDist);
     }
 
