@@ -601,7 +601,8 @@ public class Z_Units {
                 continuous = true;
                 alternate = false;
                 minShootVelocity = 0.01f;
-                shootSound = Sounds.shootLaser;
+                // ★ 原版 Vela (灾星) 激光音效: beamPlasma 拉长 1.5 倍 + 音量/低频减弱
+                shootSound = Z_Sounds.beamPlasmaSoft;
                 bullet = new zzw.content.units.bullets.PointDrainLaserBulletType(45f) {{
                     maxLength = 160f;
                     drainPercent = 0.5f;
@@ -1307,7 +1308,7 @@ public class Z_Units {
         toxobyte.weapons.first().shootSound = Sounds.shootSap;                 // 头部 Sap
         toxobyteSegment.weapons.first().shootSound = Sounds.shootArtillery;    // 段身榴弹
         arcnelidiaSegment.weapons.first().shootSound = Sounds.shootArtillery;  // 段身炸弹 (无 shootBomb, 取炮击音)
-        catenapede.weapons.first().shootSound = Sounds.shootLaser;             // 头部吸血激光 (无 respawning)
+        catenapede.weapons.first().shootSound = Z_Sounds.beamPlasmaSoft;       // 头部吸血激光 (原版 Vela 激光音效)
         for (mindustry.type.Weapon w : catenapedeSegment.weapons) {
             w.shootSound = Sounds.shootMissile;                                // 段身导弹
         }
@@ -3336,7 +3337,7 @@ public class Z_Units {
                 shoot = new mindustry.entities.pattern.ShootSpread(3, 15f);
                 mirror = true;
                 shootCone = 30f;
-                shootSound = Sounds.shootLaser;
+                shootSound = Sounds.shootLancer;   // ★ 原版蓝瑟炮台的激光音效
                 bullet = new LaserBulletType(60f) {{   // ★ 削弱: 80f → 60f (整体 DPS 约 2000)
                     colors = new Color[]{
                         mindustry.graphics.Pal.sapBulletBack.cpy().a(0.4f),
@@ -3642,8 +3643,8 @@ public class Z_Units {
                 reload = 4f * 60f;
                 continuous = true;
                 recoil = 0f;
-                // ★ blue-eclipse 激光音效的降调加低频版 (循环音效, 文件内已压低音量)
-                shootSound = Z_Sounds.eclipseLaserDeep;
+                // ★ 原版熔毁炮台 (meltdown) 的激光音效
+                shootSound = Sounds.beamMeltdown;
                 // PU_V8: 射击期间自身减速
                 shootStatus = mindustry.content.StatusEffects.slow;
                 shootStatusDuration = 180f;
@@ -3682,6 +3683,7 @@ public class Z_Units {
                 shoot.shotDelay = 4f;
                 rotateSpeed = 3f;
                 shadow = 22f;
+                shootSound = Sounds.shootSpectre;   // ★ 原版幽灵炮台的音效
                 bullet = mantleBullet;
             }});
 
@@ -3698,6 +3700,7 @@ public class Z_Units {
                 shoot.shotDelay = 4f;
                 rotateSpeed = 3f;
                 shadow = 22f;
+                shootSound = Sounds.shootSpectre;   // ★ 原版幽灵炮台的音效
                 bullet = mantleBullet;
             }});
         }};
@@ -3772,8 +3775,8 @@ public class Z_Units {
                 continuous = true;
                 recoil = 0f;
                 cooldownTime = 6f * 60f;
-                // ★ blue-eclipse 激光音效的降调加低频版 (循环音效, 文件内已压低音量)
-                shootSound = Z_Sounds.eclipseLaserDeep;
+                // ★ 原版熔毁炮台 (meltdown) 的激光音效
+                shootSound = Sounds.beamMeltdown;
                 bullet = new AcceleratingLaserBulletType(320f) {{
                     lifetime = 6f * 60f;   // ★ 激光持续时间 +1 秒 (5s → 6s)
                     maxLength = 430f;
@@ -3811,6 +3814,7 @@ public class Z_Units {
                 reload = 2f;
                 xRand = 3f;
                 inaccuracy = 4f;
+                shootSound = Sounds.shootSpectre;   // ★ 原版幽灵炮台的音效
                 bullet = aphelionBullet;
             }});
         }};
@@ -3868,7 +3872,6 @@ public class Z_Units {
                 rotateSpeed = 1.5f;
 
                 bullet = new HealingConeBulletType(3f) {{
-                    shootSound = Z_Sounds.apathyLaserLarge;  // ★ 开火音效: apathy-laser-large
                     healPercent = 6f;
                     enemyDamage = 1200f;              // ★ 对敌固定伤害 (每次 30f 扫描), 不按百分比
                     buildingDamageMultiplier = 1.8f;  // ★ 恢复扫描对建筑 180% 伤害
@@ -3929,7 +3932,6 @@ public class Z_Units {
                 // mirror 默认 true (v158 Weapon.mirror 默认值), PU_V8 未显式设置
 
                 bullet = new HealingConeBulletType(3f) {{
-                    shootSound = Z_Sounds.apathyLaserLarge;  // ★ 开火音效: apathy-laser-large
                     healPercent = 5f;   // ★ 每秒 10%: 每 30f 结算 5%
                     minHeal = 25f;      // ★ 最低 50/s
                     enemyDamage = 2000f;              // ★ 对敌固定伤害 (每次 30f 扫描), 不按百分比

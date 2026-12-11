@@ -166,6 +166,8 @@ public class Z_MonolithUnits{
 
                     trailInterval = 3f;
                     trailColor = UnityPal.monolithGreen;
+                    // ★ 开火特效取色 = 弹体绿色 (hitColor 默认白色, 会让 shootEffect/smokeEffect 全白)
+                    hitColor = UnityPal.monolithGreen;
                     hitEffect = despawnEffect = MonolithFx.soulConcentrateHit;
                     shootEffect = MonolithFx.soulConcentrateShoot;
                     smokeEffect = CombatFx.lightningShoot;
@@ -346,7 +348,7 @@ public class Z_MonolithUnits{
 
                         trailChance = 0.25f;
                         trailEffect = MonolithFx.ricochetTrailBig;
-                        shootEffect = CombatFx.laserHitBlast;
+                        shootEffect = Fx.none;   // ★ 去掉开火的白色多边形 (六芒星) 特效
                         smokeEffect = CombatFx.lightningShoot;
                         hitEffect = despawnEffect = MonolithFx.monolithHitBig;
                     }
@@ -395,7 +397,7 @@ public class Z_MonolithUnits{
 
                         trailChance = 0.25f;
                         trailEffect = MonolithFx.ricochetTrailBig;
-                        shootEffect = CombatFx.laserHitBlast;
+                        shootEffect = Fx.none;   // ★ 去掉开火的白色多边形 (六芒星) 特效
                         smokeEffect = CombatFx.lightningShoot;
                         hitEffect = despawnEffect = MonolithFx.monolithHitBig;
                     }};
@@ -472,7 +474,7 @@ public class Z_MonolithUnits{
                     lifetime = 27f;
                     width = 20f;
                     sideAngle = 60f;
-                    smokeEffect = MonolithFx.phantasmalLaserShoot;
+                    smokeEffect = Fx.none;   // ★ 去掉开火的白色多边形 (白色环片) 特效
                 }};
             }}, new Weapon("create-monolith-large-weapon-mount"){{
                 top = false;
@@ -502,7 +504,7 @@ public class Z_MonolithUnits{
                         trailWidth = 1f;
                         trailChance = 0.33f;
 
-                        shootEffect = CombatFx.laserHitBlast;
+                        shootEffect = Fx.none;   // ★ 去掉开火的白色多边形 (六芒星) 特效
                         smokeEffect = MonolithFx.tendenceShoot;
                         hitEffect = despawnEffect = MonolithFx.monolithHitBig;
 
@@ -958,7 +960,7 @@ public class Z_MonolithUnits{
                 backColor = UnityPal.monolith;
                 hitColor = UnityPal.monolithLight;
                 trailColor = UnityPal.monolithDark;
-                shootEffect = CombatFx.laserShoot;
+                shootEffect = CombatFx.laserShootSparse;   // ★ 旋转刺减半 (原版激光炮口 4 刺 → 2 刺)
                 smokeEffect = CombatFx.laserHit;
                 hitEffect = despawnEffect = MonolithFx.monolithHitSmall;
 
@@ -1031,7 +1033,7 @@ public class Z_MonolithUnits{
                         backColor = UnityPal.monolithLight;
                         hitColor = UnityPal.monolithLight;
                         trailColor = UnityPal.monolith;
-                        shootEffect = CombatFx.laserShoot;
+                        shootEffect = CombatFx.laserShootSparse;   // ★ 旋转刺减半 (原版激光炮口 4 刺 → 2 刺)
                         smokeEffect = CombatFx.laserHit;
                         hitEffect = despawnEffect = MonolithFx.monolithHitBig;
 

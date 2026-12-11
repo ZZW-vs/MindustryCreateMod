@@ -136,6 +136,21 @@ public class CombatFx{
     }),
 
     /**
+     * 激光炮口 · 减刺版 (21f) —— {@link #laserShoot} 去掉左右两刺。
+     *
+     * <p>多连发 / 多管武器一轮打出十几发子弹时, 四刺炮口会叠成一团乱刺;
+     * 该版本只保留前后两刺, 其余表现与 {@link #laserShoot} 一致。</p>
+     */
+    laserShootSparse = new Effect(21f, e -> {
+        color(colorHi(e.color, e.fout()));
+        for(int i = 0; i < 2; i++){
+            Drawf.tri(e.x, e.y, 4f * e.fout(), 29f, e.rotation + 180f * i + e.finpow() * 112f);
+        }
+        color(colorHi(e.color, 0.45f));
+        circle(e.x, e.y, e.fout() * 5f);
+    }),
+
+    /**
      * 磁轨炮口 (26f) —— 替代原版 {@code Fx.instShoot}。
      *
      * <p>PU132 {@code ShootFx.scarRailShoot} 的颜色参数化改版:

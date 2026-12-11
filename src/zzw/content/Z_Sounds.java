@@ -67,8 +67,7 @@ public class Z_Sounds {
         kamiShootSimpleB,   // kami 简单射击 B 音效
         laserFreeze,        // frost-laser-turret 冻结音效
         cygnusLaser,        // cygnus 激光射击音效 (原版 shootCorvus 时长拉长版, 保持原音高)
-        eclipseLaserDeep,   // aphelion/mantle 激光开火音效 (blue-eclipse 激光降调加低频版)
-        apathyLaserLarge;   // sedec/trigintaduo 修复激光开火音效 (apathy-laser-large)
+        beamPlasmaSoft;     // catenapede 吸血激光 (原版 Vela 的 beamPlasma: 拉长 1.5 倍 + 音量/低频减弱)
 
     public static void load() {
         // 消沉 (FlameOut 移植) 专用音效, 文件已位于 assets/sounds/ 根目录
@@ -137,10 +136,8 @@ kamiShootSimpleB = loadSound("kami/kami-shoot-simple-b");
 laserFreeze = loadSound("koruh/laser-freeze");
         // cygnus: 原版 corvus 激光音效 (shootCorvus) 经 atempo 拉长至约 4.15s, 音高不变
         cygnusLaser = loadSound("cygnus-laser");
-        // aphelion/mantle: blue-eclipse 激光音效 (advance/eclipse-beam) 降调 16% + 低频增强, 时长不变
-        eclipseLaserDeep = loadSound("advance/eclipse-laser-deep");
-        // sedec / trigintaduo: 修复激光开火音效
-        apathyLaserLarge = loadSound("apathy-laser-large");
+        // catenapede: 原版 Vela 吸血激光音效 (beamPlasma) 拉长 1.5 倍 + 压低声量/低频, 听感更轻
+        beamPlasmaSoft = loadSound("beam-plasma-soft");
     }
 
     /**
