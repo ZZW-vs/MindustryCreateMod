@@ -31,8 +31,8 @@ import java.util.Arrays;
  *
  * <p>核心机制:
  * <ul>
- *   <li>一次性把所有模式 {@link KamiPattern#all} 洗牌并按 priority 排序, 每次进入新
- *       模式时顺序抽取 ({@link #reset()});</li>
+ *   <li>把所有模式 {@link KamiPattern#all} 组成一副牌, 每轮按 priority 加权的随机顺序
+ *       全部抽完 ({@link #reset()}), 因此每种模式每轮都一定会出现, 只是先后随机;</li>
  *   <li>模式生命周期 update / init / end, 期间 {@link #shoot} 计时发射,
  *       {@link #burst} 连发, {@link #run} 延迟回调;</li>
  *   <li>按 {@code pattern.followTarget} 决定是否跟随目标 (默认只维持 minRange 距离);</li>
@@ -51,6 +51,7 @@ import java.util.Arrays;
  */
 public class KamiAI implements UnitController {
     public static final float minRange = 350f, barrierRange = 800f;
+    /** true = 忽略 PatternType.able / limit, 所有模式都进入轮换 (保证每个招式都能实际出现) */
     protected static boolean allPatterns = true;
     private static final Vec2 vec = new Vec2();
     private static final int[] limit = new int[KamiPattern.PatternType.values().length];
@@ -67,6 +68,8 @@ public class KamiAI implements UnitController {
 
     protected Seq<KamiDelay> delays = new Seq<>();
     protected Seq<KamiPattern> patterns = new Seq<>();
+    /** 上一轮实际使用的模式, 用于避免跨轮连续重复同一个招式 */
+    protected KamiPattern lastPlayed;
 
     static {
         KamiPatterns.load();
@@ -200,7 +203,7 @@ public class KamiAI implements UnitController {
         return pattern == null ? 0f : pattern.time - patternTime;
     }
 
-    /** 抽取下一个模式: 洗牌 + 按 priority 排序, 并初始化其运行时数据 */
+    /** 抽取下一个模式: 每轮把所有可用模式按权重随机排序, 全部抽完后重新组牌 */
     void reset(){
         Arrays.fill(reloads, 0f);
         delays.clear();
@@ -210,13 +213,13 @@ public class KamiAI implements UnitController {
             for(KamiPattern p : KamiPattern.all){
                 if(allPatterns || p.type.able.get(this)) patterns.add(p);
             }
-            patterns.shuffle();
             if(!allPatterns) patterns.removeAll(p -> limit[p.type.ordinal()]++ >= p.type.limit);
-            patterns.sort((a, b) -> Integer.compare(a.type.priority, b.type.priority));
+            shufflePatterns();
         }
 
         pattern = patterns.first();
         patterns.remove(0);
+        lastPlayed = pattern;
         if(pattern.data != null) patternData = pattern.data.get();
         pattern.init(this);
         patternTime = pattern.time;
@@ -225,6 +228,32 @@ public class KamiAI implements UnitController {
 
         // ★ 提示本波使用的弹幕模式 (便于确认模式轮换)
         Call.announce("第 " + stages + " 波开始: " + pattern.name + "  (优先级 " + pattern.type.priority + ")");
+    }
+
+    /**
+     * 加权洗牌: 用 {@link KamiPattern#selectWeight()} 作为权重做不放回随机抽取,
+     * 保证本轮每个模式都恰好出现一次。priority 只影响先手概率, 不再把
+     * bossBasic / advance 整体锁在队列末尾, 避免实战里反复只看到前面几个基础招式。
+     */
+    void shufflePatterns(){
+        for(int i = patterns.size - 1; i > 0; i--){
+            float total = 0f;
+            for(int j = 0; j <= i; j++){
+                total += patterns.get(j).selectWeight();
+            }
+            float r = rand.random(total);
+            int pick = 0;
+            for(; pick < i; pick++){
+                r -= patterns.get(pick).selectWeight();
+                if(r <= 0f) break;
+            }
+            patterns.swap(Math.min(pick, i), i);
+        }
+
+        // ★ 跨轮去重: 上一轮的最后一个模式不要直接成为本轮的起手招式
+        if(patterns.size > 1 && patterns.first() == lastPlayed){
+            patterns.swap(0, 1 + rand.nextInt(patterns.size - 1));
+        }
     }
 
     /** 把离开屏障范围的玩家拉回边界 (原版 updateBarrier) */

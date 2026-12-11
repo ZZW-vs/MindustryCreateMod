@@ -85,6 +85,14 @@ public class KamiPattern {
         }
     }
 
+    /**
+     * 抽取权重: {@link PatternType#priority} 只作为"先手倾向"的软权重,
+     * 不再把同类模式硬性排在一起。数值越大越容易排在本轮靠前。
+     */
+    public float selectWeight(){
+        return Math.max(0.01f, 1f / (1f + type.priority * 0.5f));
+    }
+
     @Override
     public String toString(){
         return "KamiPattern: " + id + " priority: " + type.priority;
