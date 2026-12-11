@@ -10,7 +10,6 @@ import mindustry.content.StatusEffects;
 import mindustry.entities.Units;
 import mindustry.entities.bullet.BulletType;
 import mindustry.gen.Bullet;
-import mindustry.gen.Sounds;
 import mindustry.graphics.Pal;
 import mindustry.type.StatusEffect;
 import zzw.content.units.util.UnityUtils;
@@ -69,7 +68,8 @@ public class HealingNukeBulletType extends BulletType {
     /** 在弹体当前位置结算一次圆形治疗/伤害, 返回各角度的可达距离用于绘制 */
     float[] detonate(Bullet b) {
         Fx.healWaveDynamic.at(b.x, b.y, radius);
-        Sounds.healWave.at(b.x, b.y);
+        // ★ 爆炸/修复音效: des-nuke-hit-far (FlameOut 消沉核弹远场命中音)
+        zzw.content.units.flame.FlameSounds.desNukeHitFar.at(b.x, b.y);
 
         // ★ 与 PU_V8 一致: 用 castCircle 一次性扫描所有建筑 + 射线遮挡
         float[] data = UnityUtils.castCircle(b.x, b.y, radius, rays, bd -> true, building -> {

@@ -3868,6 +3868,7 @@ public class Z_Units {
                 rotateSpeed = 1.5f;
 
                 bullet = new HealingConeBulletType(3f) {{
+                    shootSound = Z_Sounds.apathyLaserLarge;  // ★ 开火音效: apathy-laser-large
                     healPercent = 6f;
                     enemyDamage = 1200f;              // ★ 对敌固定伤害 (每次 30f 扫描), 不按百分比
                     buildingDamageMultiplier = 1.8f;  // ★ 恢复扫描对建筑 180% 伤害
@@ -3928,6 +3929,7 @@ public class Z_Units {
                 // mirror 默认 true (v158 Weapon.mirror 默认值), PU_V8 未显式设置
 
                 bullet = new HealingConeBulletType(3f) {{
+                    shootSound = Z_Sounds.apathyLaserLarge;  // ★ 开火音效: apathy-laser-large
                     healPercent = 5f;   // ★ 每秒 10%: 每 30f 结算 5%
                     minHeal = 25f;      // ★ 最低 50/s
                     enemyDamage = 2000f;              // ★ 对敌固定伤害 (每次 30f 扫描), 不按百分比

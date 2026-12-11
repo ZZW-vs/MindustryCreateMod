@@ -60,7 +60,7 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
     public EndCreepLaserBulletType(){
         super();
 
-        damage = 9000f * FlameUtils.DES_DAMAGE_SCALE;
+        damage = 11000f * FlameUtils.DES_DAMAGE_SCALE;  // ★ 伤害小幅上调 (9000 → 11000)
         length = 500 * 8f;
         hitColor = FlamePal.red;
         hitEffect = FlameFX.desCreepHit;
@@ -70,9 +70,15 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
         lifetime = 5f * 60f;
     }
 
+    /**
+     * ★ 射程 = 光束真实长度。
+     *
+     * <p>原实现返回 {@code length / 2}, 导致索敌/面板射程只有光束渲染与伤害长度的一半
+     * (光束 400 格, 射程 200 格)。这里直接上报光束实际可达长度, 与渲染、伤害结算对齐。</p>
+     */
     @Override
     protected float calculateRange(){
-        return length / 2f;
+        return length;
     }
 
     @Override
@@ -251,7 +257,7 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
         buildings.clear();
         Groups.unit.intersect(r.x, r.y, r.width, r.height, u -> {
             if(u.team != b.team && Mathf.within(x, y, u.x, u.y, range + u.hitSize / 2f) && u.checkTarget(false, true)){
-                EmpathyDamage.damageUnit(u, 12000f * FlameUtils.DES_DAMAGE_SCALE + u.maxHealth / 200f, true, () -> {
+                EmpathyDamage.damageUnit(u, 15000f * FlameUtils.DES_DAMAGE_SCALE + u.maxHealth / 200f, true, () -> {
                     SpecialDeathEffects eff = SpecialDeathEffects.get(u.type);
                     float rot = u.angleTo(x, y) + 180f;
                     eff.deathUnit(u, x, y, rot, e -> {
@@ -285,7 +291,7 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
 
         for(Building bl : buildings){
             boolean lethal = Mathf.chance(0.3f);
-            float d = lethal ? 12000f * FlameUtils.DES_DAMAGE_SCALE + bl.maxHealth / 80f : bl.health / 1.5f;
+            float d = lethal ? 15000f * FlameUtils.DES_DAMAGE_SCALE + bl.maxHealth / 80f : bl.health / 1.5f;
             EmpathyDamage.damageBuildingRaw(bl, d, lethal, () -> {
                 SpecialDeathEffects eff = SpecialDeathEffects.get(bl.block);
 

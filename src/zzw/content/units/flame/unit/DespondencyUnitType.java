@@ -174,10 +174,12 @@ public class DespondencyUnitType extends DesolationUnitType{
 
             // ★ 用户要求: 攻击范围统一为 200 格 (= 200 × 8 世界单位)。
             //   load() 在 init() 之后执行, 这里覆盖的 range 不会被重算覆盖。
+            //   ★ 激光: length 就是光束的渲染/伤害长度, 必须与射程一致 (原先是 *2,
+            //     导致光束渲染 400 格而射程只有 200 格)。
             if(w.bullet != null){
                 w.bullet.range = DES_RANGE;
                 if(w.bullet instanceof zzw.content.units.flame.bullets.EndCreepLaserBulletType laser){
-                    laser.length = DES_RANGE * 2f;  // 激光 calculateRange() = length / 2
+                    laser.length = DES_RANGE;
                 }
             }
         }
@@ -186,9 +188,8 @@ public class DespondencyUnitType extends DesolationUnitType{
     /**
      * 面板攻击距离: 消沉所有武器统一 200 格。
      *
-     * <p>★ 修复"面板数值还是很高": 主激光的实际射程是 {@code length / 2} (200 格),
-     * 但 {@link zzw.content.blocks.turrets.TurretRangeUtil#reach} 会把
-     * {@code ContinuousBulletType.length} (3200) 当成射程, 面板因此显示 400 格。</p>
+     * <p>★ 主激光的 {@code length} 现在就是真实射程 (200 格), 与渲染、伤害结算一致,
+     * 因此这里统一返回 200 格即可与面板/索敌对齐。</p>
      */
     @Override
     public float maxWeaponReach(){

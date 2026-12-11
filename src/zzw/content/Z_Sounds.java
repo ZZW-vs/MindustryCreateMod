@@ -67,7 +67,8 @@ public class Z_Sounds {
         kamiShootSimpleB,   // kami 简单射击 B 音效
         laserFreeze,        // frost-laser-turret 冻结音效
         cygnusLaser,        // cygnus 激光射击音效 (原版 shootCorvus 时长拉长版, 保持原音高)
-        eclipseLaserDeep;   // aphelion/mantle 激光开火音效 (blue-eclipse 激光降调加低频版)
+        eclipseLaserDeep,   // aphelion/mantle 激光开火音效 (blue-eclipse 激光降调加低频版)
+        apathyLaserLarge;   // sedec/trigintaduo 修复激光开火音效 (apathy-laser-large)
 
     public static void load() {
         // 消沉 (FlameOut 移植) 专用音效, 文件已位于 assets/sounds/ 根目录
@@ -138,6 +139,8 @@ laserFreeze = loadSound("koruh/laser-freeze");
         cygnusLaser = loadSound("cygnus-laser");
         // aphelion/mantle: blue-eclipse 激光音效 (advance/eclipse-beam) 降调 16% + 低频增强, 时长不变
         eclipseLaserDeep = loadSound("advance/eclipse-laser-deep");
+        // sedec / trigintaduo: 修复激光开火音效
+        apathyLaserLarge = loadSound("apathy-laser-large");
     }
 
     /**
