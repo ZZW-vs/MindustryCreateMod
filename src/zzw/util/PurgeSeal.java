@@ -9,12 +9,12 @@ import mindustry.gen.Unit;
 /**
  * 统一复活封印表。
  *
- * <p>被 {@link PurgeService} 湮灭、或被 Null Field / 处决标记等新玩法命中的单位,
+ * <p>被 {@link PurgeService} 湮灭、或被处决标记等玩法命中的单位,
  * 在封印期内不允许任何代码复活。End 单位实体的 {@code denyDeath / kill / destroy /
  * remove / dead 回填} 统一查询本表。</p>
  *
  * <p>封印按单位 id + 时间戳记录, 默认 10 秒后自动失效, 避免 id 被回收后误封新单位;
- * 也支持永久封印, 供 Boss 处决与禁复活场使用。</p>
+ * 也支持永久封印, 供 Boss 处决使用。</p>
  */
 public final class PurgeSeal{
 
@@ -119,7 +119,7 @@ public final class PurgeSeal{
         sealed.clear();
     }
 
-    /** 清理过期封印, 避免禁复活场长期运行后表项堆积。 */
+    /** 清理过期封印, 避免长期运行后表项堆积。 */
     public static void cleanupExpired(){
         if(sealed.size == 0) return;
 

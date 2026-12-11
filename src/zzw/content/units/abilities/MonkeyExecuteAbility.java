@@ -11,7 +11,7 @@ import zzw.util.PurgeService;
 /**
  * 猴子王的处决技能: 找到范围内低血量敌人, 直接走通用湮灭链。
  *
- * <p>处决阈值与冷却受三选一强化影响; 使用 purgeNow 保证当场生效,
+ * <p>处决阈值与冷却由技能参数控制; 使用 purgeNow 保证当场生效,
  * 不进入批量队列。</p>
  */
 public class MonkeyExecuteAbility extends Ability{
