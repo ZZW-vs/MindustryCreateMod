@@ -55,7 +55,9 @@ public class UnityPal{
     lancerDir2 = Pal.lancerLaser.cpy().lerp(diriumLight, 0.5f),
     lancerDir3 = Pal.lancerLaser.cpy().lerp(diriumLight, 0.75f),
     youngchaGray = valueOf("555555"),
-    blueprintCol = valueOf("354654"),
+    blueprintCol = valueOf("649fb7"),
+    blueprintColAccent = valueOf("a6cad9"),
+    bgColMid = valueOf("525252"),
     outline = Pal.darkerMetal,
     darkOutline = valueOf("38383d"),
     darkerOutline = valueOf("2e3142");

@@ -188,6 +188,9 @@ public class TestMod extends Mod{
         // 加载自定义方块（可能需要物品和工厂; 含 ModConstructor/TerraCore/强化器/灵魂工厂）
         Z_Blocks.load();
 
+        // PU_V8 模块化坦克系统 (单位 + 部件 + 装配器/装配臂; 贴图在 ClientLoadEvent 中加载)
+        zzw.content.units.modular.Z_ModularUnits.load();
+
         // ===== PU 移植内容 (各类别末尾, 依次成组) =====
 
         // PU_V8 扭矩/热量/磁力系统 (power/crafting/production 类别末尾)
