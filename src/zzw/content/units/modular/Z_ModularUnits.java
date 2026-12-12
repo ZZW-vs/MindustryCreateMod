@@ -68,8 +68,8 @@ public class Z_ModularUnits{
             requirements(Category.units, with(Items.copper, 100, Items.graphite, 20, Items.metaglass, 20));
             size = 3;
             health = 2600;
-            unitModuleWidth = 3;
-            unitModuleHeight = 4;
+            unitModuleWidth = 5;
+            unitModuleHeight = 6;
             rotate = true;
             envEnabled |= Env.scorching;
         }};
@@ -78,8 +78,8 @@ public class Z_ModularUnits{
             requirements(Category.units, with(Items.copper, 400, Items.graphite, 100, Items.metaglass, 100, Items.silicon, 150, Items.titanium, 200, Z_Items.cupronickel, 50));
             size = 6;
             health = 5200;
-            unitModuleWidth = 6;
-            unitModuleHeight = 7;
+            unitModuleWidth = 7;
+            unitModuleHeight = 8;
             rotate = true;
             envEnabled |= Env.scorching;
         }};
@@ -87,8 +87,8 @@ public class Z_ModularUnits{
             requirements(Category.units, with(Items.copper, 800, Items.graphite, 200, Items.metaglass, 200, Items.silicon, 300, Items.titanium, 400, Z_Items.cupronickel, 150));
             size = 9;
             health = 9000;
-            unitModuleWidth = 9;
-            unitModuleHeight = 10;
+            unitModuleWidth = 11;
+            unitModuleHeight = 12;
             rotate = true;
             envEnabled |= Env.scorching;
         }};
@@ -97,8 +97,8 @@ public class Z_ModularUnits{
             requirements(Category.units, with(Items.copper, 1600, Items.graphite, 400, Items.metaglass, 400, Items.silicon, 600, Items.titanium, 800, Z_Items.cupronickel, 300));
             size = 12;
             health = 16000;
-            unitModuleWidth = 12;
-            unitModuleHeight = 13;
+            unitModuleWidth = 13;
+            unitModuleHeight = 14;
             rotate = true;
             envEnabled |= Env.scorching;
         }};

@@ -8,6 +8,7 @@ import arc.struct.*;
 import arc.util.*;
 import arc.util.io.*;
 import mindustry.*;
+import mindustry.Vars;
 import mindustry.game.EventType.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
@@ -26,7 +27,9 @@ public class ModularUnitAssembler extends PayloadBlock{
     public NinePatch chasis;
     /** 4x4 以上的尺寸没有原版 block-N-out 贴图, outRegion 会退化成 error 占位图, 这里记下能否绘制。 */
     boolean hasOutRegion;
-    /** 蓝图在方块内的显示倍率: 按占地 3x3 为基准同比放大, 大机库里拼出来的单位才不会缩成一小坨。 */
+    /** 蓝图每格在方块内的像素尺寸, 由框架内可绘区域与网格行列数反算, load 时确定。 */
+    public float cellSize = partSize;
+    /** 位置缩放 (cellSize / partSize), 让方格间距与每格像素一致。 */
     public float renderScale = 1f;
 
     public ModularUnitAssembler(String name){
@@ -57,7 +60,12 @@ public class ModularUnitAssembler extends PayloadBlock{
         chasis = new NinePatch(Core.atlas.find("create-chasis-panel"), 6, 6, 6, 6);
         chasis.scale(0.25f, 0.25f);
         hasOutRegion = outRegion != null && outRegion.found();
-        renderScale = size / 3f;
+        // 框架两侧各留约 20% 内边距, 取占地 60% 作为内部可绘区域, 再按网格行列数反算每格像素:
+        // 这样任何一级机库、任何网格尺寸都不会画出边框, 也不用依赖固定倍数。
+        float inner = size * Vars.tilesize * 0.6f;
+        int gw = Math.max(1, unitModuleWidth), gh = Math.max(1, unitModuleHeight);
+        cellSize = Math.min(inner / gw, inner / gh);
+        renderScale = cellSize / partSize;
     }
 
     public static class ModuleConstructing{
@@ -347,14 +355,16 @@ public class ModularUnitAssembler extends PayloadBlock{
             dt.setTranslate(x, y);
             dt.setRotation(rotdeg());
             dt.setScale(renderScale);
+            //零件贴图按 16 像素/格绘制, 这里换算到实际格宽, 保证单个零件不会比格子大出一圈
+            dt.texScale = cellSize / 16f;
             if(construct != null && !sandbox && payload == null){
                 for(var part : construct.partlist){
                     if(built.contains(Point2.pack(part.getX(), part.getY()))){
                         part.type.draw(dt, part, null);
                     }else{
-                        float dx = x + (part.ax - 0.5f) * partSize * renderScale;
-                        float dy = y + (part.ay - 0.5f) * partSize * renderScale;
-                        chasis.draw(dx, dy, x - dx, y - dy, part.type.w * partSize * renderScale, part.type.h * partSize * renderScale, 1, 1, rotdeg() - 90);
+                        float dx = x + (part.ax - 0.5f) * cellSize;
+                        float dy = y + (part.ay - 0.5f) * cellSize;
+                        chasis.draw(dx, dy, x - dx, y - dy, part.type.w * cellSize, part.type.h * cellSize, 1, 1, rotdeg() - 90);
                     }
                 }
             }
@@ -367,7 +377,7 @@ public class ModularUnitAssembler extends PayloadBlock{
             if(construct == null){
                 return new Vec2(x, y);
             }
-            var v = new Vec2((x - construct.parts.length * 0.5f) * partSize * renderScale, (y - construct.parts[0].length * 0.5f) * partSize * renderScale);
+            var v = new Vec2((x - construct.parts.length * 0.5f) * cellSize, (y - construct.parts[0].length * 0.5f) * cellSize);
             v.rotate(90 * (rotation - 1));
             return v.add(this.x, this.y);
         }
