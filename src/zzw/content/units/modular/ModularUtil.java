@@ -307,17 +307,17 @@ class DrawTransform{
 
     public void drawRect(TextureRegion t, float x, float y){
         transform(temp.set(x, y));
-        Draw.rect(t, temp.x, temp.y, rot - 90);
+        Draw.rect(t, temp.x, temp.y, t.width * scl * Draw.scl, t.height * scl * Draw.scl, rot - 90);
     }
 
     public void drawRect(TextureRegion t, float x, float y, float w, float h){
         transform(temp.set(x, y));
-        Draw.rect(t, temp.x, temp.y, w * Draw.scl, h * Draw.scl, rot - 90);
+        Draw.rect(t, temp.x, temp.y, w * scl * Draw.scl, h * scl * Draw.scl, rot - 90);
     }
 
     public void drawRectScl(TextureRegion t, float x, float y, float w, float h){
         transform(temp.set(x, y));
-        Draw.rect(t, temp.x, temp.y, t.width * w * Draw.scl, t.height * h * Draw.scl, rot - 90);
+        Draw.rect(t, temp.x, temp.y, t.width * w * Draw.scl * scl, t.height * h * Draw.scl * scl, rot - 90);
     }
 
     public void drawRect(TextureRegion t, float x, float y, float rotation){

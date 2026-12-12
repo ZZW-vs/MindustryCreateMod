@@ -18,7 +18,7 @@ import static mindustry.type.ItemStack.with;
 public class Z_ModularUnits{
     public static ModularUnitType modularUnitSmall;
     public static UnitAssemblerArm unitAssemblyArm;
-    public static ModularUnitAssembler sandboxAssembler, monomialHangar, monomialHangarLarge, monomialHangarHuge;
+    public static ModularUnitAssembler sandboxAssembler, monomialHangar, monomialHangarLarge, monomialHangarHuge, monomialHangarColossal;
 
     private static boolean clientLoaded = false;
     private static boolean packetRegistered = false;
@@ -93,6 +93,16 @@ public class Z_ModularUnits{
             envEnabled |= Env.scorching;
         }};
 
+        monomialHangarColossal = new ModularUnitAssembler("monomial-hangar-colossal"){{
+            requirements(Category.units, with(Items.copper, 1600, Items.graphite, 400, Items.metaglass, 400, Items.silicon, 600, Items.titanium, 800, Z_Items.cupronickel, 300));
+            size = 12;
+            health = 16000;
+            unitModuleWidth = 12;
+            unitModuleHeight = 13;
+            rotate = true;
+            envEnabled |= Env.scorching;
+        }};
+
         if(!clientLoaded){
             Events.on(ClientLoadEvent.class, e -> loadClient());
             clientLoaded = true;
@@ -103,5 +113,7 @@ public class Z_ModularUnits{
         ModularPartType.loadStatic();
         ModularParts.loadSprites();
         ModularParts.loadDoodads();
+        // 模块化单位没有固定的整图贴图, 图标用模板蓝图里的零件现场拼出来
+        modularUnitSmall.generateIcon();
     }
 }

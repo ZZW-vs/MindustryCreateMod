@@ -1,11 +1,18 @@
 package zzw.content.units.modular;
 
+import arc.graphics.Texture;
+import arc.graphics.Pixmap;
+import arc.graphics.Pixmaps;
 import arc.graphics.g2d.*;
 import arc.math.geom.*;
 import arc.struct.*;
+import arc.Core;
+import arc.util.Log;
 import mindustry.game.*;
 import mindustry.gen.*;
 import mindustry.type.*;
+
+import java.util.Base64;
 
 /** 模块化单位类型: 绘制完全由 construct 的部件组成. */
 public class ModularUnitType extends UnitType{
@@ -111,5 +118,43 @@ public class ModularUnitType extends UnitType{
         ModularConstruct.cache.put(unit, data);
         unit.add();
         return unit;
+    }
+
+    /**
+     * 模块化单位没有固定的整图贴图, 这里用模板蓝图里的零件在运行时拼一张图标贴图,
+     * 让 UI 里的单位图标就是实际拼装出来的样子 (否则 uiIcon/fullIcon 是空白/error)。
+     */
+    public void generateIcon(){
+        if(templates.isEmpty() || Core.atlas == null) return;
+        try{
+            byte[] data = Base64.getDecoder().decode(templates.first().trim().replaceAll("[\\t\\n\\r]+", ""));
+            ModularConstruct c = ModularConstruct.get(data);
+            if(c == null || c.parts.length == 0) return;
+
+            int cell = 16;
+            int w = c.parts.length * cell, h = c.parts[0].length * cell;
+            Pixmap pix = new Pixmap(w, h);
+            for(ModularPart part : c.partlist){
+                TextureRegion reg = part.type.top != null && part.type.top.length > 0 ? part.type.top[0] : null;
+                if(reg == null || !reg.found()) continue;
+                PixmapRegion pr = Core.atlas.getPixmap(reg);
+                Pixmap scaled = Pixmaps.resize(
+                    Pixmaps.crop(pr.pixmap, pr.x, pr.y, pr.width, pr.height),
+                    Math.max(1, (int)(part.type.w * cell)),
+                    Math.max(1, (int)(part.type.h * cell))
+                );
+                int px = (int)(w * 0.5f + part.cx * cell - scaled.width * 0.5f);
+                int py = (int)(h * 0.5f + part.cy * cell - scaled.height * 0.5f);
+                pix.draw(scaled, px, py);
+                scaled.dispose();
+            }
+
+            Texture tex = new Texture(pix);
+            tex.setFilter(Texture.TextureFilter.linear);
+            uiIcon = fullIcon = new TextureRegion(tex);
+            pix.dispose();
+        }catch(Throwable t){
+            Log.warn("[modular] 生成单位图标失败: @", t.toString());
+        }
     }
 }
