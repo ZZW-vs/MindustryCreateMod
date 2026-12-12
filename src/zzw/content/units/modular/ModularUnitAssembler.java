@@ -60,6 +60,12 @@ public class ModularUnitAssembler extends PayloadBlock{
         chasis = new NinePatch(Core.atlas.find("create-chasis-panel"), 6, 6, 6, 6);
         chasis.scale(0.25f, 0.25f);
         hasOutRegion = outRegion != null && outRegion.found();
+        if(!hasOutRegion){
+            // 原版只有 factory-out-1..3, 大尺寸会退化成 error 占位图; 这里改回 3x3 的原版出口贴图,
+            // 绘制时按方块占地等比拉伸, 于是每一级机库都有真正的开口, 而不是 error 图。
+            outRegion = Core.atlas.find("factory-out-3");
+            hasOutRegion = outRegion != null && outRegion.found();
+        }
         // 框架两侧各留约 20% 内边距, 取占地 60% 作为内部可绘区域, 再按网格行列数反算每格像素:
         // 这样任何一级机库、任何网格尺寸都不会画出边框, 也不用依赖固定倍数。
         float inner = size * Vars.tilesize * 0.6f;
@@ -256,10 +262,14 @@ public class ModularUnitAssembler extends PayloadBlock{
                 }
                 for(int i = 0; i < currentlyConstructing.size; i++){
                     var task = currentlyConstructing.get(i);
-                    if(task.takenby != -1 && Vars.world.tile(task.takenby).build == null){
+                    var claimer = task.takenby == -1 ? null : Vars.world.tile(task.takenby).build;
+                    if(task.takenby != -1 && claimer == null){
                         task.takenby = -1;
                         currentlyConstructing.remove(i);
                         i--;
+                    }else if(claimer instanceof UnitAssemblerArm.UnitAssemblerArmBuild arm && arm.attached != this){
+                        //认领它的机械臂已经改挂别的机库或断开了, 放出工位, 否则这条任务永远没人做
+                        task.takenby = -1;
                     }
                 }
             }
@@ -348,7 +358,8 @@ public class ModularUnitAssembler extends PayloadBlock{
         public void draw(){
             Draw.rect(region, x, y);
             if(!sandbox && hasOutRegion){
-                Draw.rect(outRegion, x, y, rotdeg());
+                //按占地等比放大出口贴图, 四向变体由 rotdeg() 旋转得到, 与方块朝向一致
+                Draw.rect(outRegion, x, y, size * Vars.tilesize, size * Vars.tilesize, rotdeg());
             }
             drawTeamTop();
             DrawTransform dt = new DrawTransform();

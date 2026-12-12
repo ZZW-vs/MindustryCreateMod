@@ -83,6 +83,10 @@ public class UnitAssemblerArm extends GraphBlock{
         @Override
         public void updateTile(){
             super.updateTile();
+            //存档读档后 attached 是空的, 而 onProximityUpdate 不一定触发, 这里定期兜底重连
+            if(attached == null && timer(0, 20f)){
+                tryConnect();
+            }
             if(!enabled){
                 buildProgress = 0;
                 if(currentJob != null){
@@ -180,19 +184,25 @@ public class UnitAssemblerArm extends GraphBlock{
         }
 
         public void tryConnect(){
-            // 自动分配: 扫描四个相邻格, 挂到最近的机库上, 不再要求机械臂正对着机库,
-            // 这样围着机库摆的多个机械臂都能自动接上 (分工仍由 getJob 的 takenby 保证互不抢位)。
+            // 自动分配: 优先挂到机械臂正前方的机库, 没有才退回到四邻里最近的机库,
+            // 这样既不用手动连线/正对机库, 又不会在两台机库挨着时抢错目标。
             ModularUnitAssemblerBuild best = null;
-            float bestDst = Float.MAX_VALUE;
-            for(int i = 0; i < 4; i++){
-                var t = tile.nearby(i);
-                if(t == null || !(t.build instanceof ModularUnitAssemblerBuild ab) || ab.isSandbox()){
-                    continue;
-                }
-                float dst = Mathf.dst2(x, y, ab.x, ab.y);
-                if(dst < bestDst){
-                    bestDst = dst;
-                    best = ab;
+            var fb = front();
+            if(fb instanceof ModularUnitAssemblerBuild fwb && !fwb.isSandbox()){
+                best = fwb;
+            }else{
+                float bestDst = Float.MAX_VALUE;
+                for(int i = 0; i < 4; i++){
+                    var t = tile.nearby(i);
+                    if(t == null || !(t.build instanceof ModularUnitAssemblerBuild ab) || ab.isSandbox()){
+                        continue;
+                    }
+                    //已配置蓝图(有 construct)的机库优先, 避免挂到旁边没设蓝图的机库上白转
+                    float dst = Mathf.dst2(x, y, ab.x, ab.y) + (ab.construct == null ? 1e9f : 0f);
+                    if(dst < bestDst){
+                        bestDst = dst;
+                        best = ab;
+                    }
                 }
             }
             if(best != attached){
