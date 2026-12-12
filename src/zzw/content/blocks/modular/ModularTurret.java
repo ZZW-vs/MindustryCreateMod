@@ -218,12 +218,13 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         for(int i = 0; i < config.length; i++) config[i].id = i;
         PartInfo.preCalcConnection(config);
 
-        // 接入扭矩网络: 只有本地 -x 面 (炮管背面, side = 2) 能接扭矩。
+        // 接入扭矩网络: 只有底座贴图上画了输入口的那一面能接转速 (本地 side 0)。
+        // 两个方块 (small/med) 共用这段代码, 四向变体由 baseRegions[rotation & 3] 单独决定, 与端口无关。
         // accept[i] 是网络槽位号, 0 表示该端口不参与传动网络。
         // ★ accept 必须在注册时就填好 —— GraphModule.onCreate() 会直接读 graph.accept.length,
         //   留空会让炮塔在建造完成/读档/复制时抛 NPE。
         int[] ports = new int[size * 4];
-        int backSide = 2; // side 2 = Geometry.d4(2) = (-1, 0)
+        int backSide = 0; // side 0 = Geometry.d4(0) = (1, 0), 对应贴图标注的输入面
         for(int i = backSide * size; i < (backSide + 1) * size; i++) ports[i] = 1;
         addGraph(new GraphTorque(0.1f, 10f).setAccept(ports));
     }
