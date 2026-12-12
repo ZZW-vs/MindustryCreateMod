@@ -18,7 +18,7 @@ import static mindustry.type.ItemStack.with;
 public class Z_ModularUnits{
     public static ModularUnitType modularUnitSmall;
     public static UnitAssemblerArm unitAssemblyArm;
-    public static ModularUnitAssembler sandboxAssembler, monomialHangar;
+    public static ModularUnitAssembler sandboxAssembler, monomialHangar, monomialHangarLarge, monomialHangarHuge;
 
     private static boolean clientLoaded = false;
     private static boolean packetRegistered = false;
@@ -70,6 +70,25 @@ public class Z_ModularUnits{
             health = 2600;
             unitModuleWidth = 3;
             unitModuleHeight = 4;
+            rotate = true;
+            envEnabled |= Env.scorching;
+        }};
+        // 更大的两级机库: 占地与蓝图网格同步放大, 用来装配装不进 3x3 机库的大单位。
+        monomialHangarLarge = new ModularUnitAssembler("monomial-hangar-large"){{
+            requirements(Category.units, with(Items.copper, 250, Items.graphite, 60, Items.metaglass, 60, Items.silicon, 80, Items.titanium, 100));
+            size = 4;
+            health = 4200;
+            unitModuleWidth = 4;
+            unitModuleHeight = 5;
+            rotate = true;
+            envEnabled |= Env.scorching;
+        }};
+        monomialHangarHuge = new ModularUnitAssembler("monomial-hangar-huge"){{
+            requirements(Category.units, with(Items.copper, 500, Items.graphite, 120, Items.metaglass, 120, Items.silicon, 200, Items.titanium, 200, Z_Items.cupronickel, 100));
+            size = 5;
+            health = 6400;
+            unitModuleWidth = 5;
+            unitModuleHeight = 6;
             rotate = true;
             envEnabled |= Env.scorching;
         }};
