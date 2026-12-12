@@ -10,7 +10,6 @@ import arc.math.Mathf;
 import arc.math.geom.Point2;
 import arc.scene.ui.layout.Table;
 import arc.struct.IntSeq;
-import arc.struct.IntSet;
 import arc.struct.OrderedMap;
 import arc.struct.Seq;
 import arc.util.Time;
@@ -68,8 +67,6 @@ public class ModularTurret extends Turret implements GraphBlockBase{
     public final Seq<PartInfo> parts = new Seq<>();
     /** 零件分类, 顺序对应 partscategory1..5 */
     final PartType[] categories = new PartType[]{PartType.base, PartType.breach, PartType.ammo, PartType.payload, PartType.misc};
-    /** 可旋转的炮塔头部 (基础炮台本体) */
-    TextureRegion headRegion;
     /** 底座朝向变体 (仅由放置朝向决定, 与瞄准角无关) */
     final TextureRegion[] baseRegions = new TextureRegion[4];
     TextureRegion partsRegion, rootRegion, rootOutlineRegion;
@@ -203,7 +200,6 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         partsRegion = Core.atlas.find("create-partsicons");
         rootRegion = Core.atlas.find(name + "-root");
         rootOutlineRegion = Core.atlas.find(name + "-root-outline");
-        headRegion = Core.atlas.find(name + "-head");
         for(int i = 0; i < baseRegions.length; i++) baseRegions[i] = Core.atlas.find(name + (i + 1));
         for(PartInfo part : parts){
             TextureRegion region = Core.atlas.find("create-part-" + part.icon);
@@ -251,8 +247,6 @@ public class ModularTurret extends Turret implements GraphBlockBase{
     public class ModularTurretBuild extends TurretBuild implements GraphBlockBase.GraphBuildBase{
         /** 扭矩网络模块 (接入传动系统后由网络提供装填加成) */
         protected GraphModules gms;
-        /** 绘制时用于去重多格零件的临时集合 */
-        final IntSet drawVisited = new IntSet();
         final OrderedMap<Item, Integer> blueprintRemainingCost = new OrderedMap<>(12);
         final IntSeq bluePrint = new IntSeq();
         final StatContainer currentStats = new StatContainer();
@@ -733,102 +727,135 @@ public class ModularTurret extends Turret implements GraphBlockBase{
 
             Draw.z(Layer.turret);
 
-            // 旋转层: 整体绕方块中心按瞄准角旋转, 并带后坐力位移
-            float rot = rotation - 90f;
-            float recoil = -curRecoil * 2.5f;
-            float ox = Mathf.cosDeg(rotation) * recoil;
-            float oy = Mathf.sinDeg(rotation) * recoil;
-            float cx = x + ox, cy = y + oy;
-            boolean built = validTurret && headRegion.found();
             // 建造中与建成后是同一套图形, 只差清晰度: 建造中半透明, 建成全不透明
-            float reveal = built ? 1f : 0.45f + 0.45f * aniProg;
-            Draw.alpha(reveal);
+            float reveal = validTurret ? 1f : 0.45f + 0.45f * aniProg;
+            float rot = rotation - 90f;
 
-            // ① 基础炮台本体: 主体, 随瞄准角旋转
-            if(headRegion.found()){
-                Draw.rect(headRegion, cx, cy, rot);
-
-                if(built && heat > 0.02f){
-                    // 连续射击后的过热泛光
-                    Draw.color(heatColor, Mathf.clamp(heat * 0.55f));
-                    Draw.rect(headRegion, cx, cy, rot);
-                    Draw.color();
+            if(bluePrint.isEmpty()){
+                // 还没配蓝图: 只在中心显示占位本体
+                if(rootRegion.found()){
+                    Draw.alpha(reveal);
+                    Draw.rect(rootRegion, x, y, rot);
+                    Draw.alpha(1f);
                 }
-            }else if(rootRegion.found()){
-                Draw.rect(rootRegion, cx, cy, rot);
+                return;
             }
 
-            // ② 零件结构层: 严格按蓝图格位叠在本体上, 随瞄准一起转
-            drawParts(rot, cx, cy, reveal);
-
-            // ③ 炮口火光
-            if(built && curRecoil > 0.08f){
-                float d = size * tilesize * 0.40f;
-                float mx = x + Mathf.cosDeg(rotation) * d + ox;
-                float my = y + Mathf.sinDeg(rotation) * d + oy;
-                float f = Mathf.clamp(curRecoil * 2f);
-                Draw.color(heatColor);
-                Draw.alpha(f * 0.8f);
-                Fill.circle(mx, my, 2f + 4.5f * f);
-                Draw.color(Color.white);
-                Draw.alpha(f * 0.9f);
-                Fill.circle(mx, my, 1.2f + 2f * f);
-                Draw.color();
-                Draw.alpha(1f);
-                Drawf.light(mx, my, 26f * f, heatColor, 0.6f);
-            }
+            drawAssembly(rot, reveal);
+            drawMuzzle(reveal);
             Draw.alpha(1f);
         }
 
         /**
-         * 绘制零件结构层: 严格按蓝图格位换算到方块内, 与蓝图一一对应。
+         * 组装体每格边长。
          *
-         * <p>每格像素 = 方块边长 / 网格数, 整张网格正好铺满方块, 不会溢出;
-         * 多格零件只在锚点格绘制一次。每个零件先画 {@code -outline} 轮廓垫底形成厚度,
-         * 再叠零件本体并轻微压暗, 让它看起来是装在本体上的机械件而不是平贴的图标。
-         * 所有零件随瞄准角一起旋转。</p>
+         * <p>网格按方块尺寸的 1.5 倍铺开 (略大于占地), 这样每格约 16~18 像素,
+         * 零件贴图才能保持可辨识的比例 —— 压进方块内会让零件碎成一片像素,
+         * 看起来就只剩一张整体贴图。</p>
          */
-        protected void drawParts(float rot, float cx, float cy, float reveal){
-            if(bluePrint.size == 0) return;
-            int gridN = Math.max(gridW, gridH);
-            float cell = size * tilesize / gridN;
+        protected float cellSize(){
+            return size * tilesize * 1.5f / Math.max(gridW, gridH);
+        }
 
-            drawVisited.clear();
-            for(int i = 0; i < bluePrint.size; i++){
-                if(drawVisited.contains(i)) continue;
-                int value = bluePrint.get(i);
-                if(value <= 0 || value > parts.size) continue;
-                PartInfo p = parts.get(value - 1);
-                int gx = i / gridH, gy = i % gridH;
+        /**
+         * 逐层绘制组装体 (对齐模块化坦克的渲染方式: 投影 → 轮廓 → 本体, 自下而上堆叠)。
+         *
+         * <p>层级顺序即零件分类顺序 (底座 → 炮闩 → 弹药 → 改造 → 辅助);
+         * 每层沿炮口方向垫高一点并逐层提亮, 拼接关系一眼可见;
+         * 后坐力只作用于炮闩及以上的层, 底座层不动, 看起来才是真正装起来的一门炮。</p>
+         */
+        protected void drawAssembly(float rot, float reveal){
+            float cell = cellSize();
+            float recoilLen = -curRecoil * 2.5f;
+            for(int cat = 0; cat < categories.length; cat++){
+                // 底座层不后坐; 其余层随后坐力后移, 再按层垫高
+                float forward = (cat == 0 ? 0f : recoilLen) + cat * cell * 0.05f;
+                // 同一层先铺满投影再铺满本体, 否则后画的投影会盖住先画好的零件
+                drawLayer(cat, rot, cell, forward, reveal, true);
+                drawLayer(cat, rot, cell, forward, reveal, false);
+            }
+        }
 
-                // 多格零件: 标记所占的其它格, 避免重复绘制
-                for(int dx = 0; dx < p.tw; dx++){
-                    for(int dy = 0; dy < p.th; dy++){
-                        int idx = (gx + dx) * gridH + (gy + dy);
-                        if(idx >= 0 && idx < bluePrint.size) drawVisited.add(idx);
+        /** 绘制某一层的全部零件; shadow=true 时只画投影。 */
+        protected void drawLayer(int cat, float rot, float cell, float forward, float reveal, boolean shadow){
+            float fx = Mathf.cosDeg(rotation) * forward, fy = Mathf.sinDeg(rotation) * forward;
+            PartType category = categories[cat];
+            for(int gy = 0; gy < gridH; gy++){
+                for(int gx = 0; gx < gridW; gx++){
+                    int idx = gx * gridH + gy;
+                    if(idx < 0 || idx >= bluePrint.size) continue;
+                    int value = bluePrint.get(idx);
+                    if(value <= 0 || value > parts.size) continue;
+                    PartInfo p = parts.get(value - 1);
+                    if(p.category != category) continue;
+                    TextureRegion tex = p.texRegion;
+                    if(tex == null || !tex.found()) continue;
+
+                    // 网格坐标 → 方块本地像素 (网格中心与方块中心重合)
+                    float lx = (gx + p.tw * 0.5f - gridW * 0.5f) * cell;
+                    float ly = (gy + p.th * 0.5f - gridH * 0.5f) * cell;
+                    float w = p.tw * cell, h = p.th * cell;
+                    Tmp.v1.set(lx, ly).rotate(rot).add(x + fx, y + fy);
+
+                    if(shadow){
+                        // 投影: 给组装件一点离地厚度, 而不是贴在底座上的图标
+                        Draw.color(0f, 0f, 0f, 0.3f * reveal);
+                        Draw.rect(tex, Tmp.v1.x + 2f, Tmp.v1.y - 2f, w, h, rot);
+                        continue;
+                    }
+                    // 轮廓: 有专用轮廓贴图就用它, 没有就把本体压暗放大一圈当描边
+                    if(p.outline != null && p.outline.found()){
+                        Draw.color(0f, 0f, 0f, 0.6f * reveal);
+                        Draw.rect(p.outline, Tmp.v1.x, Tmp.v1.y, w + 2.5f, h + 2.5f, rot);
+                    }else{
+                        Draw.color(0f, 0f, 0f, 0.45f * reveal);
+                        Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w + 2f, h + 2f, rot);
+                    }
+                    // 本体: 越上层越亮, 形成清晰的堆叠关系
+                    float tint = 0.74f + 0.07f * cat;
+                    Draw.color(tint, tint, tint, reveal);
+                    Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w, h, rot);
+                    // 炮闩层过热泛光
+                    if(cat == 1 && heat > 0.02f){
+                        Draw.color(heatColor, Mathf.clamp(heat * 0.5f) * reveal);
+                        Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w, h, rot);
                     }
                 }
-
-                TextureRegion tex = p.texRegion;
-                if(tex == null || !tex.found()) continue;
-                // 网格坐标 → 方块本地像素 (网格中心与方块中心重合)
-                float lx = (gx + p.tw * 0.5f - gridW * 0.5f) * cell;
-                float ly = (gy + p.th * 0.5f - gridH * 0.5f) * cell;
-                float w = p.tw * cell, h = p.th * cell;
-                Tmp.v1.set(lx, ly).rotate(rot).add(cx, cy);
-
-                // 轮廓垫底: 形成一点点厚度与投影, 避免看起来像平贴的图标
-                if(p.outline != null && p.outline.found()){
-                    Draw.color(0f, 0f, 0f, 0.55f * reveal);
-                    Draw.rect(p.outline, Tmp.v1.x, Tmp.v1.y, w + 2.5f, h + 2.5f, rot);
-                }
-
-                // 零件本体: 轻微压暗, 让彩色零件融入炮塔的金属色
-                Draw.color(0.84f, 0.87f, 0.80f, reveal);
-                Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w, h, rot);
-                Draw.color();
-                Draw.alpha(reveal);
             }
+            Draw.color();
+        }
+
+        /** 炮口火光: 位置由炮闩层最前端的零件决定, 不再假设固定在方块正前方。 */
+        protected void drawMuzzle(float reveal){
+            if(curRecoil <= 0.08f) return;
+            float cell = cellSize();
+            float barrelEnd = Float.NEGATIVE_INFINITY;
+            for(int gy = 0; gy < gridH; gy++){
+                for(int gx = 0; gx < gridW; gx++){
+                    int idx = gx * gridH + gy;
+                    if(idx < 0 || idx >= bluePrint.size) continue;
+                    int value = bluePrint.get(idx);
+                    if(value <= 0 || value > parts.size) continue;
+                    PartInfo p = parts.get(value - 1);
+                    if(p.category != categories[1]) continue;
+                    barrelEnd = Math.max(barrelEnd, (gy + p.th - gridH * 0.5f) * cell);
+                }
+            }
+            if(barrelEnd == Float.NEGATIVE_INFINITY) return;
+
+            float d = barrelEnd + cell * 0.35f;
+            float mx = x + Mathf.cosDeg(rotation) * d;
+            float my = y + Mathf.sinDeg(rotation) * d;
+            float f = Mathf.clamp(curRecoil * 2f);
+            Draw.color(heatColor);
+            Draw.alpha(f * 0.8f * reveal);
+            Fill.circle(mx, my, 2f + 4.5f * f);
+            Draw.color(Color.white);
+            Draw.alpha(f * 0.9f * reveal);
+            Fill.circle(mx, my, 1.2f + 2f * f);
+            Draw.color();
+            Draw.alpha(1f);
+            Drawf.light(mx, my, 26f * f, heatColor, 0.6f);
         }
     }
 }
