@@ -180,19 +180,29 @@ public class UnitAssemblerArm extends GraphBlock{
         }
 
         public void tryConnect(){
-            var fb = front();
-            // 不能再要求机械臂与装配台原点同 x/同 y: 3x3 时原点恰好是中轴, 4x4 以上的原点在角落,
-            // 那样会让贴边中段的机械臂永远连不上(大装配台里机械臂不工作)。
-            // front() 只会返回正前方那格所在的建筑, 已经保证是相邻的装配台。
-            if(fb instanceof ModularUnitAssemblerBuild fwb && !fwb.isSandbox()){
-                if(attached != fwb){
-                    attached = fwb;
+            // 自动分配: 扫描四个相邻格, 挂到最近的机库上, 不再要求机械臂正对着机库,
+            // 这样围着机库摆的多个机械臂都能自动接上 (分工仍由 getJob 的 takenby 保证互不抢位)。
+            ModularUnitAssemblerBuild best = null;
+            float bestDst = Float.MAX_VALUE;
+            for(int i = 0; i < 4; i++){
+                var t = tile.nearby(i);
+                if(t == null || !(t.build instanceof ModularUnitAssemblerBuild ab) || ab.isSandbox()){
+                    continue;
                 }
-            }else if(attached != null){
-                attached = null;
+                float dst = Mathf.dst2(x, y, ab.x, ab.y);
+                if(dst < bestDst){
+                    bestDst = dst;
+                    best = ab;
+                }
+            }
+            if(best != attached){
                 if(currentJob != null){
+                    //换机库或断开时把工位还回去, 否则这个模块会一直被别人占着
+                    currentJob.takenby = -1;
                     currentJob = null;
+                    buildProgress = 0;
                 }
+                attached = best;
             }
         }
 
