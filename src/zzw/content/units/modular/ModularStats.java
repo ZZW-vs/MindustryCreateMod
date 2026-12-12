@@ -348,8 +348,8 @@ class DifferentialSteerStat extends ModularPartStat{
     @Override
     public void mergePost(ModularPartStatMap id, ModularPart part){
         if(id instanceof ModularUnitStatMap map){
-            //差速转向换来了原地转向能力, 速度惩罚从 0.5 放宽到 0.75
-            map.speed *= 0.75;
+            //差速转向换来了原地转向能力, 速度惩罚从 0.5 放宽到 0.85
+            map.speed *= 0.85;
         }
     }
 }
