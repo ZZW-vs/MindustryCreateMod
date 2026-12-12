@@ -33,6 +33,19 @@ allprojects{
         // ★ UTF-8 源码编码: Windows 默认 GBK, 中文注释按 GBK 解码会报
         //   "不可映射字符" 警告且编译产物字符串乱码 (游戏内中文变问号)
         options.encoding = "UTF-8"
+        // ★ 规避 Gradle 8.10.2 + JDK 17/21 的编译崩溃:
+        //   进程内编译 (JdkJavaCompiler) 会挂载常量收集器 ConstantsTreeVisitor,
+        //   它在 desugar 阶段扫描到 instanceof 模式变量产生的内部 LetExpr 节点时抛
+        //   AssertionError: LetExpr is not part of a public API。
+        //   改用外置 javac 命令行编译 (CommandLineJavaCompiler) 即可绕开该收集器;
+        //   代价是失去增量编译, 但编译结果完全一致。
+        def javacName = isWindows ? "javac.exe" : "javac"
+        def javacFile = new File(System.getProperty("java.home"), "bin/$javacName")
+        if(javacFile.exists()){
+            options.fork = true
+            options.forkOptions.executable = javacFile.absolutePath
+        }
+        options.incremental = false
     }
 }
 
@@ -40,7 +53,10 @@ dependencies{
     compileOnly "com.github.Anuken.Arc:arc-core:$mindustryVersion"
     compileOnly "com.github.Anuken.Mindustry:core:$mindustryVersion"
 
-    annotationProcessor "com.github.Anuken:jabel:$jabelVersion"
+    // ★ 160 分支使用 --release 17, 新语法由 javac 原生支持, 不再需要 jabel 降级插件。
+    //   jabel 作为 javac 插件会被 ServiceLoader 自动加载, 在外置 javac 下还会因
+    //   jdk.compiler 模块未导出 com.sun.tools.javac.code 而崩溃, 故移除。
+    // annotationProcessor "com.github.Anuken:jabel:$jabelVersion"
 }
 
 //force arc version
