@@ -181,7 +181,10 @@ public class UnitAssemblerArm extends GraphBlock{
 
         public void tryConnect(){
             var fb = front();
-            if(fb instanceof ModularUnitAssemblerBuild fwb && (fb.x == x || fb.y == y) && !fwb.isSandbox()){
+            // 不能再要求机械臂与装配台原点同 x/同 y: 3x3 时原点恰好是中轴, 4x4 以上的原点在角落,
+            // 那样会让贴边中段的机械臂永远连不上(大装配台里机械臂不工作)。
+            // front() 只会返回正前方那格所在的建筑, 已经保证是相邻的装配台。
+            if(fb instanceof ModularUnitAssemblerBuild fwb && !fwb.isSandbox()){
                 if(attached != fwb){
                     attached = fwb;
                 }

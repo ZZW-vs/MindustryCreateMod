@@ -24,8 +24,8 @@ public class ModularUnitAssembler extends PayloadBlock{
     public int unitModuleHeight = 255;
     public boolean sandbox = false;
     public NinePatch chasis;
-
-    TextureRegion softShadowRegion;
+    /** 4x4 以上的尺寸没有原版 block-N-out 贴图, outRegion 会退化成 error 占位图, 这里记下能否绘制。 */
+    boolean hasOutRegion;
 
     public ModularUnitAssembler(String name){
         super(name);
@@ -54,7 +54,7 @@ public class ModularUnitAssembler extends PayloadBlock{
         super.load();
         chasis = new NinePatch(Core.atlas.find("create-chasis-panel"), 6, 6, 6, 6);
         chasis.scale(0.25f, 0.25f);
-        softShadowRegion = Core.atlas.find("circle-shadow");
+        hasOutRegion = outRegion != null && outRegion.found();
     }
 
     public static class ModuleConstructing{
@@ -336,7 +336,7 @@ public class ModularUnitAssembler extends PayloadBlock{
         @Override
         public void draw(){
             Draw.rect(region, x, y);
-            if(!sandbox){
+            if(!sandbox && hasOutRegion){
                 Draw.rect(outRegion, x, y, rotdeg());
             }
             drawTeamTop();
@@ -344,11 +344,6 @@ public class ModularUnitAssembler extends PayloadBlock{
             dt.setTranslate(x, y);
             dt.setRotation(rotdeg());
             if(construct != null && !sandbox && payload == null){
-                Draw.color(0, 0, 0, 0.4f);
-                float rad = 1.6f;
-                float size = (construct.parts.length + construct.parts[0].length) * 0.5f * ModularPartType.partSize;
-                Draw.rect(softShadowRegion, this, size * rad * Draw.xscl, size * rad * Draw.yscl, rotdeg() - 90);
-                Draw.color();
                 for(var part : construct.partlist){
                     if(built.contains(Point2.pack(part.getX(), part.getY()))){
                         part.type.draw(dt, part, null);

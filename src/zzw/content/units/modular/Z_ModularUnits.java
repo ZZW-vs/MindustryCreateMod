@@ -75,20 +75,20 @@ public class Z_ModularUnits{
         }};
         // 更大的两级机库: 占地与蓝图网格同步放大, 用来装配装不进 3x3 机库的大单位。
         monomialHangarLarge = new ModularUnitAssembler("monomial-hangar-large"){{
-            requirements(Category.units, with(Items.copper, 250, Items.graphite, 60, Items.metaglass, 60, Items.silicon, 80, Items.titanium, 100));
-            size = 4;
-            health = 4200;
-            unitModuleWidth = 4;
-            unitModuleHeight = 5;
+            requirements(Category.units, with(Items.copper, 400, Items.graphite, 100, Items.metaglass, 100, Items.silicon, 150, Items.titanium, 200, Z_Items.cupronickel, 50));
+            size = 6;
+            health = 5200;
+            unitModuleWidth = 6;
+            unitModuleHeight = 7;
             rotate = true;
             envEnabled |= Env.scorching;
         }};
         monomialHangarHuge = new ModularUnitAssembler("monomial-hangar-huge"){{
-            requirements(Category.units, with(Items.copper, 500, Items.graphite, 120, Items.metaglass, 120, Items.silicon, 200, Items.titanium, 200, Z_Items.cupronickel, 100));
-            size = 5;
-            health = 6400;
-            unitModuleWidth = 5;
-            unitModuleHeight = 6;
+            requirements(Category.units, with(Items.copper, 800, Items.graphite, 200, Items.metaglass, 200, Items.silicon, 300, Items.titanium, 400, Z_Items.cupronickel, 150));
+            size = 9;
+            health = 9000;
+            unitModuleWidth = 9;
+            unitModuleHeight = 10;
             rotate = true;
             envEnabled |= Env.scorching;
         }};
