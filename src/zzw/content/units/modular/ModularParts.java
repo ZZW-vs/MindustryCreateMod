@@ -68,7 +68,7 @@ public class ModularParts{
             h = 2;
             health(250);
             mass(40);
-            producesPower(65, 6.2f);
+            producesPower(65, 6.0f);
             addsWeaponSlots(4);
             itemCapacity(50);
             armor(100);
@@ -83,7 +83,7 @@ public class ModularParts{
             health(900);
             armor(4000);
             mass(150);
-            producesPower(140, 7.2f);
+            producesPower(140, 6.8f);
             addsWeaponSlots(10);
             itemCapacity(100);
             addsAbilitySlots(4);
@@ -254,7 +254,7 @@ public class ModularParts{
             h = 3;
             health(90);
             mass(500);
-            producesPower(520, 3.4f);
+            producesPower(520, 3.2f);
         }};
         smallWheel = new ModularWheelType("wheel-small"){{
             requirements(PartCategories.movementUnit, ItemStack.with(Z_Items.nickel, 5));
@@ -342,7 +342,7 @@ public class ModularParts{
             h = 16;
             health(210);
             mass(250);
-            wheel(4.9f, 30, 2000, 2.2f);
+            wheel(4.75f, 30, 2000, 2.2f);
             usesPower(200, 0.25f, 6);
         }};
         tankTracksLarge = new ModularWheelType("tank-tracks-large"){{
@@ -351,7 +351,7 @@ public class ModularParts{
             h = 30;
             health(500);
             mass(500);
-            wheel(6.4f, 100, 10000, 2.9f);
+            wheel(6.2f, 100, 10000, 2.9f);
             usesPower(1200, 0.125f, 6);
         }};
         tankCannon = new ModularWeaponMountType("arbiter"){{
