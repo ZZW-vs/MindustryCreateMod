@@ -151,6 +151,26 @@ public class CombatFx{
     }),
 
     /**
+     * 激光炮口 · 单刺版 (18f) —— {@link #laserShootSparse} 再去掉反向刺。
+     *
+     * <p>多管齐射 (一轮 5~8 发) 时, 即使两刺也会在炮口叠成一团旋转针;
+     * 该版本只保留前向一刺, 并用一圈细环 + 弹色小芯补回层次,
+     * 数量最少但仍有"开火"的辨识度。绘制量与 {@link #laserShoot} 同阶,
+     * 不引入任何逐帧逻辑。</p>
+     */
+    laserShootMin = new Effect(18f, e -> {
+        color(colorHi(e.color, e.fout()));
+        Drawf.tri(e.x, e.y, 4f * e.fout(), 24f, e.rotation);
+
+        stroke(e.fout() * 1.4f + 0.3f);
+        color(colorHi(e.color, e.fout() * 0.8f));
+        arc.graphics.g2d.Lines.circle(e.x, e.y, e.finpow() * 8f);
+
+        color(colorHi(e.color, 0.45f));
+        circle(e.x, e.y, e.fout() * 3.5f);
+    }),
+
+    /**
      * 磁轨炮口 (26f) —— 替代原版 {@code Fx.instShoot}。
      *
      * <p>PU132 {@code ShootFx.scarRailShoot} 的颜色参数化改版:
@@ -176,17 +196,19 @@ public class CombatFx{
      * 磁轨炮口 (无白圈版, 26f) —— {@link #railShoot} 去掉白色扩散圆环。
      *
      * <p>仅保留双侧对开三角 (弹色 + 白芯) 与光源, 避免开火时出现醒目的白色光圈。</p>
+     * <p>★ 双侧三角长度由 80/76 收到 40/38 (约一半): 原宽度在 citadel 身上
+     * 横向铺满半个机身, 收窄后只作为炮口闪光, 不再盖住机体贴图。</p>
      */
     railShootClean = new Effect(26f, 160f, e -> {
         for(int i = 0; i < 2; i++){
             int sign = Mathf.signs[i];
             color(e.color);
-            Drawf.tri(e.x, e.y, 13f * e.fout(), 80f, e.rotation + 90f * sign);
+            Drawf.tri(e.x, e.y, 11f * e.fout(), 40f, e.rotation + 90f * sign);
             // ★ citadel 专用: 外侧保持弹色 (黄), 内侧恢复纯白芯, 不参与全局压白
             color(Color.white);
-            Drawf.tri(e.x, e.y, Math.max(13f * e.fout() - 4f, 0f), 76f, e.rotation + 90f * sign);
+            Drawf.tri(e.x, e.y, Math.max(11f * e.fout() - 3f, 0f), 38f, e.rotation + 90f * sign);
         }
-        Drawf.light(e.x, e.y, e.finpow() * 40f, e.color, 0.7f);
+        Drawf.light(e.x, e.y, e.finpow() * 26f, e.color, 0.7f);
     }),
 
     /**

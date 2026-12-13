@@ -2008,6 +2008,11 @@ public class Z_Units {
                     damage = 85f;    // ★ 加强 (原 43)
                     length = 130f;   // ★ 加强 (原 80): 射程更远
                     toColor = Color.valueOf("a3f080");  // PU132 UnityPal.plague
+                    // ★ 开火/硝烟特效与弹体同色: 原版 ShrapnelBulletType 默认 Fx.lightningShoot
+                    //   是白→蓝, 与绿色突刺激光完全不搭; 换成本项目的颜色参数化特效,
+                    //   取色走 hitColor (即下面的激光绿), 不再出现蓝色闪光
+                    hitColor = Color.valueOf("a3f080");
+                    shootEffect = smokeEffect = CombatFx.lightningShoot;
                 }};
             }});
         }};
@@ -3994,12 +3999,12 @@ public class Z_Units {
         // ===== cherub (天使级治疗机, T1) =====
         cherub = new UnitType("cherub") {{
             flying = true;
-            health = 90f;   // ★ 低阶曲线: 70f → 90f, 与高阶治疗机衔接更平滑
+            health = 180f;  // ★ 低阶曲线: 70f → 90f → 180f (×2), 与高阶治疗机衔接更平滑
             speed = 3.5f;
             accel = 0.1f;           // PU_V8: 0.1 (原版默认 0.5, 必须显式覆盖)
             drag = 0.07f;
             hitSize = 13f;
-            armor = 8f;  // ★ 按用户设定 (原缺失)
+            armor = 12f;  // ★ 护甲 ×1.5 (8f → 12f)
             engineOffset = 6.75f;
             engineSize = 1.75f;
             useUnitCap = false;     // v158 字段 (旧版 isCounted=false), 不计入单位上限
@@ -4007,6 +4012,11 @@ public class Z_Units {
             constructor = mindustry.gen.UnitEntity::create;
             aiController = () -> new zzw.content.units.ai.NewHealerAI();
             range = 85f;
+
+            // ★ 自带回血: 治疗机自身也持续修复 (0.25%/tick ≈ 15%/s 最大生命)
+            abilities.add(new mindustry.entities.abilities.RegenAbility() {{
+                percentAmount = 0.25f;
+            }});
 
             weapons.add(new mindustry.type.weapons.RepairBeamWeapon() {{
                 beamWidth = 0.75f;
@@ -4025,12 +4035,12 @@ public class Z_Units {
         malakhim = new UnitType("malakhim") {{
             flying = true;
             lowAltitude = true;
-            health = 320f;  // ★ 低阶曲线: 220f → 320f
+            health = 640f;  // ★ 低阶曲线: 220f → 320f → 640f (×2)
             speed = 2.5f;
             accel = 0.09f;          // PU_V8: 0.09
             drag = 0.08f;           // PU_V8: 0.08
             hitSize = 19.5f;
-            armor = 12f;  // ★ 按用户设定 (原缺失)
+            armor = 18f;  // ★ 护甲 ×1.5 (12f → 18f)
             engineOffset = 10.25f;
             engineSize = 3f;
             useUnitCap = false;     // v158 字段 (旧版 isCounted=false), 不计入单位上限
@@ -4038,6 +4048,11 @@ public class Z_Units {
             constructor = mindustry.gen.UnitEntity::create;
             aiController = () -> new zzw.content.units.ai.NewHealerAI();
             range = 130f;
+
+            // ★ 自带回血 (0.22%/tick ≈ 13%/s 最大生命)
+            abilities.add(new mindustry.entities.abilities.RegenAbility() {{
+                percentAmount = 0.22f;
+            }});
 
             weapons.add(new mindustry.type.weapons.RepairBeamWeapon("repair-beam-weapon-center-large") {{
                 x = 0f;
@@ -4059,12 +4074,12 @@ public class Z_Units {
         seraphim = new UnitType("seraphim") {{
             flying = true;
             lowAltitude = true;
-            health = 1000f;  // ★ 低阶曲线: 670f → 1000f, 补齐与 T4 的跨度
+            health = 2000f;  // ★ 低阶曲线: 670f → 1000f → 2000f (×2), 补齐与 T4 的跨度
             speed = 2f;
             accel = 0.095f;         // PU_V8: 0.095
             drag = 0.09f;           // PU_V8: 0.09
             hitSize = 34f;
-            armor = 18f;  // ★ 低阶曲线: 16f → 18f, 顶级治疗机防护略高于 T2
+            armor = 27f;  // ★ 护甲 ×1.5 (18f → 27f)
             engineOffset = 15.75f;
             engineSize = 3.5f;
             // PU_V8 未设 isCounted=false → seraphim 计入单位上限 (与 cherub/malakhim 不同)
@@ -4073,6 +4088,11 @@ public class Z_Units {
             constructor = mindustry.gen.UnitEntity::create;
             aiController = () -> new zzw.content.units.ai.NewHealerAI();
             range = 240f;
+
+            // ★ 自带回血 (0.20%/tick ≈ 12%/s 最大生命)
+            abilities.add(new mindustry.entities.abilities.RegenAbility() {{
+                percentAmount = 0.20f;
+            }});
 
             // 3 个 MultiTargetRepairBeamWeapon (mirror=true = 6 个维修臂)
             // ★ 修复: 原版每个 mount 都锁同一个"最近伤员", 6 条光束实际只治疗 1 个目标;
@@ -4119,12 +4139,12 @@ public class Z_Units {
         erelim = new UnitType("erelim") {{
             flying = true;
             lowAltitude = true;
-            health = 3200f;
+            health = 6400f;  // ★ 血量 ×2 (3200f → 6400f)
             speed = 1.8f;
             accel = 0.09f;
             drag = 0.09f;
             hitSize = 50f;
-            armor = 26f;
+            armor = 39f;  // ★ 护甲 ×1.5 (26f → 39f)
             engineOffset = 22f;
             engineSize = 5f;
             circleTarget = true;          // NewHealerAI 绕目标盘旋治疗
@@ -4132,6 +4152,11 @@ public class Z_Units {
             constructor = mindustry.gen.UnitEntity::create;
             aiController = () -> new zzw.content.units.ai.NewHealerAI();
             range = 300f;
+
+            // ★ 自带回血 (0.18%/tick ≈ 11%/s 最大生命)
+            abilities.add(new mindustry.entities.abilities.RegenAbility() {{
+                percentAmount = 0.18f;
+            }});
 
             // 3 个维修臂 (mirror=true = 6 条光束), 与机体六臂造型对应
             weapons.add(new MultiTargetRepairBeamWeapon("repair-beam-weapon") {{
@@ -4176,12 +4201,12 @@ public class Z_Units {
         ophanim = new UnitType("ophanim") {{
             flying = true;
             lowAltitude = true;
-            health = 9000f;
+            health = 18000f;  // ★ 血量 ×2 (9000f → 18000f)
             speed = 1.4f;
             accel = 0.085f;
             drag = 0.09f;
             hitSize = 64f;
-            armor = 38f;
+            armor = 57f;  // ★ 护甲 ×1.5 (38f → 57f)
             engineOffset = 30f;
             engineSize = 6.5f;
             circleTarget = true;
@@ -4189,6 +4214,11 @@ public class Z_Units {
             constructor = mindustry.gen.UnitEntity::create;
             aiController = () -> new zzw.content.units.ai.NewHealerAI();
             range = 360f;
+
+            // ★ 自带回血 (0.16%/tick ≈ 10%/s 最大生命)
+            abilities.add(new mindustry.entities.abilities.RegenAbility() {{
+                percentAmount = 0.16f;
+            }});
 
             // 4 个维修臂 (mirror=true = 8 条光束), 与机体八臂轮形对应
             weapons.add(new MultiTargetRepairBeamWeapon("repair-beam-weapon") {{
@@ -4610,7 +4640,10 @@ public class Z_Units {
                 bullet = new mindustry.entities.bullet.ShrapnelBulletType() {{
                     damage = 230f;
                     length = 150f;
-                    toColor = mindustry.graphics.Pal.accent;
+                    // ★ 突刺激光统一为绿色 (与 exowalker 同色), 开火特效随之取色
+                    toColor = Color.valueOf("a3f080");
+                    hitColor = Color.valueOf("a3f080");
+                    shootEffect = smokeEffect = CombatFx.lightningShoot;   // ★ 去掉原版白→蓝炮口闪光
                     keepVelocity = false;
                 }};
             }});
@@ -5149,7 +5182,7 @@ public class Z_Units {
                 x = 0f;
                 y = 0f;
                 shootY = 4f;
-                reload = 4f * 60f;
+                reload = 2.5f * 60f;   // ★ 开火间隔缩短 (4s → 2.5s)
                 shootCone = 360f;
                 shootSound = Z_Sounds.zbosonShoot;  // ★ 原版 UnitySounds.zbosonShoot
                 bullet = new zzw.content.units.bullets.EmpBasicBulletType(6f, 6f) {{   // ★ EMP 系伤害翻倍
@@ -5192,7 +5225,7 @@ public class Z_Units {
                 x = 0f;
                 y = 0f;
                 shootY = 7f;
-                reload = 3f * 60f;
+                reload = 2f * 60f;     // ★ 开火间隔缩短 (3s → 2s)
                 shoot.firstShotDelay = 70f;
                 shootStatus = mindustry.content.StatusEffects.unmoving;
                 shootStatusDuration = 70f;

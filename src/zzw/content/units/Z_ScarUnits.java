@@ -15,6 +15,7 @@ import mindustry.type.StatusEffect;
 import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import zzw.content.units.weapons.BlankWeapon;
+import zzw.content.units.weapons.FrontalContinuousWeapon;
 import zzw.content.Z_Bullets;
 import zzw.content.graphics.UnityPal;
 import zzw.content.type.UnityUnitType;
@@ -353,6 +354,7 @@ public class Z_ScarUnits {
                 reload = 60f * 4.5f;
                 recoil = 4f;
                 shootSound = Sounds.shootArtillery;
+                shootSoundVolume = 1.8f;   // ★ 开火音效音量调大 (1f → 1.8f)
 
                 bullet = new RailBulletType(){{
                         damage = 3500f;
@@ -378,6 +380,7 @@ public class Z_ScarUnits {
                 rotate = true;
                 reload = 4f;
                 inaccuracy = 5f;
+                shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = new BasicBulletType(6f, 12f){{
                     lifetime = 35f;
@@ -401,6 +404,7 @@ public class Z_ScarUnits {
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
                 shootSound = Sounds.shootMissile;
+                shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
             }}, new Weapon("create-scar-large-launcher"){{
@@ -417,6 +421,7 @@ public class Z_ScarUnits {
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
                 shootSound = Sounds.shootMissile;
+                shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
             }});
@@ -475,6 +480,7 @@ public class Z_ScarUnits {
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
                 shootSound = Sounds.shootMissile;
+                shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
             }}, new Weapon("create-scar-large-launcher"){{
@@ -491,6 +497,7 @@ public class Z_ScarUnits {
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
                 shootSound = Sounds.shootMissile;
+                shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
             }}, new Weapon("create-scar-small-laser-weapon"){{
@@ -569,7 +576,9 @@ public class Z_ScarUnits {
             armor = 2f;  // ★ 加强 (原 1f)
             engineOffset = 8f;
 
-            weapons.add(new BlankWeapon() {{
+            // ★ 前向持续激光: continuous 光束会一直粘住目标 (原版行为), 用
+            //   FrontalContinuousWeapon 在目标离开机头扇区时销毁光束, 恢复"只有前部能开火"
+            weapons.add(new FrontalContinuousWeapon() {{
                 mirror = false;
                 x = 0f;
                 y = 4f;
@@ -578,6 +587,7 @@ public class Z_ScarUnits {
                 // 射击时施加装填疲劳 (PU132 UnityStatusEffects.reloadFatigue)
                 shootStatus = reloadFatigue;
                 shootCone = 20f;
+                frontCone = 45f;
 
                 bullet = new SaberContinuousLaserBulletType(25f){{
                     lightStroke = 40f;

@@ -345,6 +345,9 @@ public class Z_MonolithUnits{
                         frontColor = UnityPal.monolithLight;
                         backColor = UnityPal.monolith.cpy().mul(0.75f);
                         trailColor = UnityPal.monolithDark.cpy().mul(0.5f);
+                        // ★ 开火特效取色改蓝: 原 hitColor 为白 → CombatFx.lightningShoot
+                        //   画出的三棱锥是纯白, 与碑石蓝弹体不搭
+                        hitColor = UnityPal.monolithLight;
 
                         trailChance = 0.25f;
                         trailEffect = MonolithFx.ricochetTrailBig;
@@ -400,6 +403,8 @@ public class Z_MonolithUnits{
                         shootEffect = Fx.none;   // ★ 去掉开火的白色多边形 (六芒星) 特效
                         smokeEffect = CombatFx.lightningShoot;
                         hitEffect = despawnEffect = MonolithFx.monolithHitBig;
+                        // ★ 开火特效取色改蓝: 原 hitColor 为白 → smokeEffect 的三棱锥是纯白
+                        hitColor = UnityPal.monolithLight;
                     }};
                 }
 
@@ -960,7 +965,7 @@ public class Z_MonolithUnits{
                 backColor = UnityPal.monolith;
                 hitColor = UnityPal.monolithLight;
                 trailColor = UnityPal.monolithDark;
-                shootEffect = CombatFx.laserShootSparse;   // ★ 旋转刺减半 (原版激光炮口 4 刺 → 2 刺)
+                shootEffect = CombatFx.laserShootMin;   // ★ 旋转刺再减半 (2 刺 → 前向 1 刺 + 细环)
                 smokeEffect = CombatFx.laserHit;
                 hitEffect = despawnEffect = MonolithFx.monolithHitSmall;
 
@@ -1033,7 +1038,7 @@ public class Z_MonolithUnits{
                         backColor = UnityPal.monolithLight;
                         hitColor = UnityPal.monolithLight;
                         trailColor = UnityPal.monolith;
-                        shootEffect = CombatFx.laserShootSparse;   // ★ 旋转刺减半 (原版激光炮口 4 刺 → 2 刺)
+                        shootEffect = CombatFx.laserShootMin;   // ★ 旋转刺再减半 (2 刺 → 前向 1 刺 + 细环)
                         smokeEffect = CombatFx.laserHit;
                         hitEffect = despawnEffect = MonolithFx.monolithHitBig;
 
@@ -1159,6 +1164,9 @@ public class Z_MonolithUnits{
 
                         frontColor = trailColor = UnityPal.monolith;
                         backColor = UnityPal.monolithDark;
+                        // ★ 开火/末端命中特效取色跟弹体: 原 hitColor 为白 → lightningShoot
+                        //   与 laserHit 都画成白色, 与浅蓝弹体脱节
+                        hitColor = UnityPal.monolith;
                         trailChance = 0.3f;
                         trailParam = 1.5f;
                         trailWidth = 2f;

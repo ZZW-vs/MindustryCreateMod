@@ -161,11 +161,14 @@ public class Z_KoruhUnits{
                     splashDamageRadius = 20f;
                     splashDamage = 1f;
                     lifetime = 60;
-                    trailColor = Color.valueOf("b6c6fd");
+                    // ★ 弹体改蓝: 原来是黄色弹体 + 蓝色拖尾 (b6c6fd) 不协调,
+                    //   统一成与机身引擎色 (d3ddff) 同族的蓝白
+                    trailColor = Color.valueOf("a9d8ff");   // Pal.lancerLaser
                     hitEffect = Fx.blastExplosion;  // ★ 还原: 小导弹用原版特效 (弹体小, 夸张爆炸特效重复刺眼)
                     despawnEffect = Fx.blastExplosion;
-                    backColor = Pal.bulletYellowBack;
-                    frontColor = Pal.bulletYellow;
+                    backColor = Color.valueOf("a9d8ff");
+                    frontColor = Color.valueOf("d3ddff");
+                    hitColor = Color.valueOf("a9d8ff");
                     weaveScale = 8f;
                     weaveMag = 2f;
                 }};

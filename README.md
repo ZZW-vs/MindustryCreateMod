@@ -322,6 +322,17 @@
 - 合并时有烟雾效果和延迟检查
 
 ## 更新日志
+- **单位开火特效与表现整批调整（10 项）**
+  - exowalker / lepidoptera 的突刺激光开火闪光由原版白→蓝改为激光绿（`CombatFx.lightningShoot` + `hitColor` 取弹体色），lepidoptera 光束一并统一为同一抹绿
+  - citadel 磁轨炮口特效双侧三角由 80/76 收到 40/38（约一半），光源同步缩小，不再横向盖住机体
+  - 天使系列 cherub / malakhim / seraphim / erelim / ophanim 血量 ×2、护甲 ×1.5，并各加自带回血（`RegenAbility`，按最大生命 10%~15%/秒）
+  - discharge 装填 4s → 2.5s，pulse 装填 3s → 2s
+  - cache 导弹由"黄色弹体 + 蓝色拖尾"统一为蓝白（拖尾 / 前后色 / hitColor 同族）
+  - pedestal 开火的白色三棱锥特效改为碑石蓝（`hitColor` 取弹体色，未改贴图）
+  - bastion 的旋转针炮口由 2 刺再减为前向单刺 + 细环（`CombatFx.laserShootMin`），多管齐射不再糊成一团
+  - stray 开火三棱锥与弹体末端特效改跟弹体浅蓝，不再是白色
+  - rex 与其升级 excelsus 的开火音效音量提到 1.5~1.8
+  - whirlwind 持续激光新增 `FrontalContinuousWeapon`：目标离开机头 45° 立即销毁光束，恢复"只有前部能开火"
 - **还原 sagittarius 大激光蓄力动画的原始配色**
   - 上一轮"全局压白"把 `ChargeFx.sagittariusCharge` 的内芯从纯白改为治疗色混白（`Pal.heal` 35%），导致蓄力阶段的最亮核心变暗、层次与扩散观感被削弱；现恢复为原始纯白内芯
   - 仅还原 sagittarius 这一处蓄力特效；其光效层次（中心实心圆 → 15 粒 f³ 曲线吸入粒子 → 后半程 ±90° 箭形三角 → 白芯）、2 秒持续时间与扩散节奏本来就未被改动，也未触碰其它单位的压白统一、音效与数值
