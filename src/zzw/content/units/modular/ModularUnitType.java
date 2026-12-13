@@ -121,40 +121,64 @@ public class ModularUnitType extends UnitType{
     }
 
     /**
-     * 模块化单位没有固定的整图贴图, 这里用模板蓝图里的零件在运行时拼一张图标贴图,
-     * 让 UI 里的单位图标就是实际拼装出来的样子 (否则 uiIcon/fullIcon 是空白/error)。
+     * 模块化单位没有固定的整图贴图, 这里按模板蓝图把每个零件的图层 (底盘 / 格面装饰 / 顶层装饰)
+     * 用与游戏内 draw 相同的顺序烘焙成一张图标贴图, 让 UI 里的单位图标就是实际拼装后的样子。
      */
     public void generateIcon(){
-        if(templates.isEmpty() || Core.atlas == null) return;
+        if(Core.atlas == null) return;
+        if(templates.isEmpty()){
+            Log.warn("[modular] @ 没有模板蓝图, 无法生成图标", name);
+            return;
+        }
         try{
             byte[] data = Base64.getDecoder().decode(templates.first().trim().replaceAll("[\\t\\n\\r]+", ""));
             ModularConstruct c = ModularConstruct.get(data);
-            if(c == null || c.parts.length == 0) return;
+            if(c == null || c.parts.length == 0){
+                Log.warn("[modular] @ 的模板蓝图解析失败, 无法生成图标", name);
+                return;
+            }
 
             int cell = 16;
             int w = c.parts.length * cell, h = c.parts[0].length * cell;
             Pixmap pix = new Pixmap(w, h);
+
             for(ModularPart part : c.partlist){
-                TextureRegion reg = part.type.top != null && part.type.top.length > 0 ? part.type.top[0] : null;
-                if(reg == null || !reg.found()) continue;
-                PixmapRegion pr = Core.atlas.getPixmap(reg);
-                Pixmap scaled = Pixmaps.resize(
-                    Pixmaps.crop(pr.pixmap, pr.x, pr.y, pr.width, pr.height),
-                    Math.max(1, (int)(part.type.w * cell)),
-                    Math.max(1, (int)(part.type.h * cell))
-                );
-                int px = (int)(w * 0.5f + part.cx * cell - scaled.width * 0.5f);
-                int py = (int)(h * 0.5f + part.cy * cell - scaled.height * 0.5f);
-                pix.draw(scaled, px, py);
-                scaled.dispose();
+                ModularPartType t = part.type;
+                //底盘
+                if(t.panelling != null && part.panelingIndexes != null && part.panelingIndexes.length > 0){
+                    drawLayer(pix, t.panelling[part.panelingIndexes[0]],
+                        w * 0.5f + part.ax * cell, h * 0.5f + part.ay * cell, cell, cell);
+                }
+                //格面装饰
+                if(t.hasCellDecal && t.cell != null && t.cell.length > 0){
+                    drawLayer(pix, t.cell[Math.abs(part.cx) < 0.01f ? 1 : 0],
+                        w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell, t.w * cell, t.h * cell);
+                }
+                //顶层装饰
+                if(t.hasExtraDecal && t.top != null && t.top.length > 0){
+                    drawLayer(pix, t.top[part.front],
+                        w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell, t.w * cell, t.h * cell);
+                }
             }
 
             Texture tex = new Texture(pix);
             tex.setFilter(Texture.TextureFilter.linear);
             uiIcon = fullIcon = new TextureRegion(tex);
             pix.dispose();
+            Log.info("[modular] 已为 @ 生成拼装图标 (@x@)", name, w, h);
         }catch(Throwable t){
             Log.warn("[modular] 生成单位图标失败: @", t.toString());
         }
+    }
+
+    private static void drawLayer(Pixmap dst, TextureRegion reg, float cx, float cy, float tw, float th){
+        if(reg == null || !reg.found()) return;
+        PixmapRegion pr = Core.atlas.getPixmap(reg);
+        Pixmap scaled = Pixmaps.resize(
+            Pixmaps.crop(pr.pixmap, pr.x, pr.y, pr.width, pr.height),
+            Math.max(1, (int)tw), Math.max(1, (int)th)
+        );
+        dst.draw(scaled, Math.round(cx - tw * 0.5f), Math.round(cy - th * 0.5f));
+        scaled.dispose();
     }
 }
