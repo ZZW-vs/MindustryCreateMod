@@ -3657,13 +3657,9 @@ public class Z_Units {
                     // ★ 比调整后的 aphelion (6s) 短约 0.8 秒: 5.2s = 312 帧
                     lifetime = 312f;
                     maxLength = 380f;
-                    maxRange = 330f;
                     oscOffset = 0.1f;
-                    incendChance = 0.2f;
-                    incendAmount = 2;
                     width = 27f;
                     collisionWidth = 10f;
-                    pierceCap = 2;
                     // ★ 手感调整: 放慢展开 (约 1.2s 伸展到 380) 并在结束前 80 帧收束回炮口
                     accel = 90f;
                     laserSpeed = 8f;
@@ -3784,11 +3780,8 @@ public class Z_Units {
                 shootSound = Sounds.beamMeltdown;
                 bullet = new AcceleratingLaserBulletType(320f) {{
                     lifetime = 6f * 60f;   // ★ 激光持续时间 +1 秒 (5s → 6s)
-                    maxLength = 430f;
-                    maxRange = 400f;
+                    maxLength = 430f;      // ★ 唯一长度口径: 与 UnitType.range (430) 一致
                     oscOffset = 0.2f;
-                    incendChance = 0.3f;
-                    incendAmount = 2;
                     width = 37f;
                     collisionWidth = 16f;
                     accel = 200f;
@@ -3796,10 +3789,7 @@ public class Z_Units {
                     // ★ 手感调整: 放慢展开 (约 1.5s 伸展到 430) 并在结束前 90 帧收束回炮口
                     fadeTime = 90f;
                     retractFade = true;
-                    splashDamage = 40f;
-                    splashDamageRadius = 50f;
-                    pierceCap = 5;
-                    hitEffect = zzw.content.units.effects.ScarFx.coloredHitLarge;   // PU_V8 HitFx.coloredHitLarge
+                    hitEffect = zzw.content.units.effects.ScarFx.coloredHitLarge;   // 光束末端命中火花 (由碰撞结算触发)
                     hitColor = mindustry.graphics.Pal.meltdownHit;
                     shootEffect = CombatFx.laserShoot;   // ★ 特效美化: 熔毁橙炮口
                 }};
