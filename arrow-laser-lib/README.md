@@ -160,7 +160,7 @@ new ItemTurret("my-turret"){{
 
 1. **连续光束的 `continuous`**：`Weapon.continuous` 必须 `true`。否则激光只打一发、弹体还在场上但武器不再维持，视觉上就是"闪一下就没了"。
 2. **`maxLength` 是唯一口径**：不要再乘 1.5 之类的系数。炮台/单位的 `range` 直接写 `maxLength`，面板射程和真实攻击距离才一致。
-3. **`lifetime` 要 ≥ 伸展到满长所需时间**，否则光束到死都长不满。伸展时间近似 `sqrt(2·accel·maxLength/laserSpeed)`（受 `laserSpeed` 封顶影响）。
+3. **`lifetime` 要 ≥ 伸展到满长所需时间**，否则光束到死都长不满。估算方式：未封顶时第 `n` tick 的速度是 `n(n-1)/(2·accel)`，长度约 `t³/(6·accel)`；`n ≈ sqrt(2·accel·laserSpeed)` 时到达 `laserSpeed` 上限，之后按 `laserSpeed` 线性增长。（例：`accel=200, laserSpeed=9, maxLength=430` → 约 90 tick ≈ 1.5 秒满长。）
 4. **类名不能混淆**：本库是 `arrowlaser.ArrowLaserBulletType`，和 Create 内部的 `zzw.content.units.bullets.AcceleratingLaserBulletType`、`Z_Bullets.AcceleratingLaserBulletType` 是三个不同的类。JSON / 反射里必须写全类名，写短名会静默退化成原版类型。
 5. **`b.fdata` 不要碰**：光束当前长度存在 `Bullet.fdata`（引擎给自定义弹体留的浮点槽）里。这只是内部实现——使用方不要在 JS / JSON / 自己的逻辑里读写它，也不要让另一个同样占用 `fdata` 的自定义弹体复用同一发子弹。要读长度请在子类里重写 `update` 并自己取 `b.fdata`。
 6. **武器贴图名要带模组前缀**：`Weapon.load()` 直接 `Core.atlas.find(name)`，不会自动加前缀。示例里 `name` 留空（不绘制炮管但照常开火），需要贴图时写 `"<你的模组名>-arrow-laser"` 并放同名 png。
