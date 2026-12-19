@@ -17,6 +17,7 @@ import mindustry.type.Weapon;
 import zzw.content.units.weapons.BlankWeapon;
 import zzw.content.units.weapons.FrontalContinuousWeapon;
 import zzw.content.Z_Bullets;
+import zzw.content.Z_Sounds;
 import zzw.content.graphics.UnityPal;
 import zzw.content.type.UnityUnitType;
 import zzw.content.units.abilities.DirectionShieldAbility;
@@ -161,6 +162,7 @@ public class Z_ScarUnits {
                 shoot = new ShootPattern(){{ shots = 5; shotDelay = 3f; }};
                 inaccuracy = 4f;
                 rotate = true;
+                shootSound = Sounds.shootMissileLong;
 
                 bullet = new MissileBulletType(5f, 1f){{
                     speed = 5f;
@@ -236,6 +238,7 @@ public class Z_ScarUnits {
                     shoot = new ShootPattern(){{ shots = 5; shotDelay = 3f; }};
                     inaccuracy = 4f;
                     reload = 50f;
+                    shootSound = Sounds.shootMissileLong;
 
                     bullet = new MissileBulletType(5f, 0f){{
                         width = 7f;
@@ -288,7 +291,7 @@ public class Z_ScarUnits {
                 inaccuracy = 19f;
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
-                shootSound = Sounds.shootMissile;
+                shootSound = Sounds.shootMissileLong;
 
                 bullet = Z_Bullets.scarMissile;
             }}, new Weapon("create-scar-railgun"){{
@@ -403,7 +406,7 @@ public class Z_ScarUnits {
                 inaccuracy = 19f;
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
-                shootSound = Sounds.shootMissile;
+                shootSound = Sounds.shootMissileLong;
                 shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
@@ -420,7 +423,7 @@ public class Z_ScarUnits {
                 inaccuracy = 19f;
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
-                shootSound = Sounds.shootMissile;
+                shootSound = Sounds.shootMissileLong;
                 shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
@@ -479,7 +482,7 @@ public class Z_ScarUnits {
                 inaccuracy = 19f;
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
-                shootSound = Sounds.shootMissile;
+                shootSound = Sounds.shootMissileLong;
                 shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
@@ -496,7 +499,7 @@ public class Z_ScarUnits {
                 inaccuracy = 19f;
                 velocityRnd = 0.2f;
                 xRand = 1.2f;
-                shootSound = Sounds.shootMissile;
+                shootSound = Sounds.shootMissileLong;
                 shootSoundVolume = 1.5f;   // ★ 开火音效音量调大 (默认 1f)
 
                 bullet = Z_Bullets.scarMissile;
@@ -510,7 +513,7 @@ public class Z_ScarUnits {
                 shake = 1.2f;
                 continuous = true;
                 alternate = false;
-                shootSound = Sounds.none;
+                shootSound = Z_Sounds.bigShoot18;
 
                 bullet = new ContinuousLaserBulletType(65f){{  // ★ T6 攻击补强: 45f → 65f
                     length = 180f;
@@ -536,7 +539,7 @@ public class Z_ScarUnits {
                 shake = 2f;
                 continuous = true;
                 alternate = false;
-                shootSound = Sounds.none;
+                shootSound = Z_Sounds.bigShoot18;
 
                 bullet = new ContinuousLaserBulletType(320f){{  // ★ T6 攻击补强: 220f → 320f
                     length = 360f;
@@ -584,6 +587,7 @@ public class Z_ScarUnits {
                 y = 4f;
                 minShootVelocity = 5f;
                 continuous = true;
+                shootSound = Z_Sounds.bigShoot18;
                 // 射击时施加装填疲劳 (PU132 UnityStatusEffects.reloadFatigue)
                 shootStatus = reloadFatigue;
                 shootCone = 20f;
@@ -611,6 +615,7 @@ public class Z_ScarUnits {
                 reload = 50f;
                 inaccuracy = 1.1f;
                 shoot = new ShootPattern(){{ shots = 5; shotDelay = 3f; }};
+                shootSound = Sounds.shootMissileLong;
 
                 bullet = new MissileBulletType(5f, 1f){{
                     height = 10f;
@@ -644,6 +649,7 @@ public class Z_ScarUnits {
                 x = 0f;
                 y = 7f;
                 continuous = true;
+                shootSound = Z_Sounds.bigShoot18;
                 shootStatus = reloadFatigue;
                 shootCone = 15f;
 
@@ -672,6 +678,7 @@ public class Z_ScarUnits {
                 reload = 50f;
                 inaccuracy = 1.1f;
                 shoot = new ShootPattern(){{ shots = 6; shotDelay = 4f; }};
+                shootSound = Sounds.shootMissileLong;
 
                 bullet = new MissileBulletType(5f, 1f){{
                     width = 7f;
@@ -705,6 +712,7 @@ public class Z_ScarUnits {
                 mirror = false;
                 x = 0f;
                 continuous = true;
+                shootSound = Z_Sounds.bigShoot18;
 
                 bullet = new SaberContinuousLaserBulletType(60f){{
                     swipe = true;
