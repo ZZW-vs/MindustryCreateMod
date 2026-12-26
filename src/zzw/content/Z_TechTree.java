@@ -349,6 +349,15 @@ public class Z_TechTree{
                 node(Z_MonolithUnits.adsect, () -> {
                     node(Z_MonolithUnits.comitate);
                 });
+
+                // ★ 能量环线 T1→T4 串联: 游离 → 趋势 → 阈限 → 热望 (用户指定)
+                node(Z_MonolithUnits.stray, () -> {
+                    node(Z_MonolithUnits.tendence, () -> {
+                        node(Z_MonolithUnits.liminality, () -> {
+                            node(Z_MonolithUnits.calenture);
+                        });
+                    });
+                });
             });
         });
 

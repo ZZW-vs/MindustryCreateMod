@@ -106,7 +106,7 @@ public class Z_MonolithUnits{
     public static UnityUnitType adsect, comitate;
 
     // 巨石能量环单位 (飞行, 无贴图 EnergyRingWeapon = 旋转符环 + 中心眼睛)
-    public static UnityUnitType stray, tendence, liminality;
+    public static UnityUnitType stray, tendence, liminality, calenture;
 
     public static void load(){
         // 子弹先于单位加载 (pylon/monument 武器引用 UnityBullets)
@@ -1064,9 +1064,10 @@ public class Z_MonolithUnits{
     }
 
     /**
-     * 能量环单位三连 — stray / tendence / liminality (PU132 MonolithUnitTypes L983-1336 完整移植)。
+     * 能量环单位四连 — stray / tendence / liminality / calenture
+     * (PU132 MonolithUnitTypes L983-1336 + calenture L1341-1406)。
      *
-     * <p>无贴图 {@link EnergyRingWeapon} (旋转符环 + 中心眼睛) 是三者的共同视觉核心;
+     * <p>无贴图 {@link EnergyRingWeapon} (旋转符环 + 中心眼睛) 是四者的共同视觉核心;
      * 拖尾为 phantasmal/soul 多重丝带, 实体为 DecorationUnitEntity (承载 decal 顶层贴图)。</p>
      *
      * <p>★ v158 适配: PU132 的 chargeShootEffect → v158.1 BulletType.chargeEffect;
@@ -1447,6 +1448,151 @@ public class Z_MonolithUnits{
                 bullet = new HelixLaserBulletType(240f){{
                     sideWidth = 1.4f;
                     sideAngle = 30f;
+                }};
+            }});
+        }};
+
+        // calenture — 苦热 (T4 能量环单位, 四层符环 + 螺旋穿透激光)
+        // PU132 原版 (MonolithUnitTypes L1341-1406) 为半成品: 只有符环武器, 缺 bullet /
+        // engine / trailType / shootSound。此处按 liminality 的渲染栈放大补齐最小可用版本。
+        calenture = new UnityUnitType("calenture"){{
+            // 携带灵魂 + 保留 -middle/-top 装饰 -> SoulDecorationUnit
+            constructor = SoulDecorationUnit::create;
+
+            health = 8000f;  // ★ T4 上限带: PU132 14400 → 8000 (vespula 6000 / waveform 6500 / T5 ultraviolet 16000)
+            armor = 12f;     // ★ T4 飞行护甲带 (vespula 10 / waveform 11)
+            lowAltitude = true;
+            flying = true;
+            maxSouls = 7;    // 灵魂容量 (PU132 原值)
+            soulTier = 4;    // T4: 死亡拆出 2 个 monolith-soul
+
+            strafePenalty = 0.3f;
+            hitSize = 48f;
+            speed = 3.5f;
+            rotateSpeed = 3.6f;
+            drag = 0.06f;
+            accel = 0.08f;
+
+            outlineColor = UnityPal.darkOutline;
+            // ★ v158 已移除单位弹药系统, PU132 ammoType = PowerAmmoType(3000) 删除
+
+            // 步骤 1: 引擎三件套 (1 主 + 2 侧), 主引擎参数写回 type 标量供拖尾使用
+            engine = new Engine.MultiEngine(
+                new Engine.MultiEngine.EngineHold(ringEngine(5f, 24f, 0f, UnityPal.monolithLight), 0f),
+                new Engine.MultiEngine.EngineHold(ringEngine(3.5f, 24f, 0f, UnityPal.monolithDark), -18f),
+                new Engine.MultiEngine.EngineHold(ringEngine(3.5f, 24f, 0f, UnityPal.monolithDark), 18f)
+            ){{
+                offset = 24f;
+                size = 5f;
+                color = UnityPal.monolithLight;
+            }}.apply(this);
+
+            // 步骤 2: 幻影主拖尾 + 两侧灵魂丝带
+            //   (PU132 calenture 未配置 trailType, 这里沿用 liminality 的多重拖尾并放大摆幅)
+            trailType = unit -> new MultiTrail(MultiTrail.rot(unit),
+                new TrailHold(Trails.phantasmal(MultiTrail.rot(unit), 40, 6f, 9f, unit.type.speed, 0f), engineColor),
+                new TrailHold(Trails.soul(MultiTrail.rot(unit), 48, 6f, 3.2f, unit.type.speed), -18f, 0f, 0.75f, engineColor),
+                new TrailHold(Trails.soul(MultiTrail.rot(unit), 48, 6f, 3.2f, unit.type.speed), 18f, 0f, 0.75f, engineColor)
+            );
+            trailLength = 48;
+            // ★ 拖尾钉色兜底: 与 liminality 一致的浅蓝, 防止原版 drawTrail/死亡渐隐回退到队伍色 (黄色)
+            trailColor = UnityPal.monolithLight;
+
+            // 步骤 3: 两层装饰贴图 (-middle 在子弹层下, -top 在特效层上)
+            decorations.add(
+                new UnitDecalType(name + "-middle", 0f, 0f, 0f, Layer.bullet - 0.02f, Color.white),
+                new UnitDecalType(name + "-top", 0f, 0f, 0f, Layer.effect + 0.0199f, Color.white)
+            );
+
+            // 步骤 4: 四层能量符环 (PU132 原样: 外刺环 / 内弧环 / 固定炮口环 / 内刺环)
+            weapons.add(new EnergyRingWeapon(){{
+                rings.add(new Ring(){{
+                    color = UnityPal.monolithLight;
+                    radius = 14f;
+                    spikes = 8;
+                    spikeOffset = 2f;
+                    spikeWidth = 3f;
+                    spikeLength = 4.5f;
+                }}, new Ring(){{
+                    color = UnityPal.monolithDark.cpy().lerp(UnityPal.monolith, 0.5f);
+                    thickness = 1f;
+                    radius = 12f;
+                    flip = true;
+                    divisions = 2;
+                    divisionSeparation = 30f;
+                }}, new Ring(){{
+                    color = UnityPal.monolith;
+                    shootY = radius = 8.5f;
+                    rotate = false;
+                    angleOffset = 90f;
+                    divisions = 2;
+                    divisionSeparation = 30f;
+                }}, new Ring(){{
+                    color = UnityPal.monolithDark;
+                    thickness = 1f;
+                    radius = 4f;
+                    spikes = 6;
+                    spikeOffset = 0.4f;
+                    spikeWidth = 2f;
+                    spikeLength = 2f;
+                }});
+
+                x = 0f;
+                y = 10f;
+                mirror = false;
+                rotate = true;
+                reload = 130f;
+                shoot = new ShootPattern(){{ shots = 2; shotDelay = 5f; firstShotDelay = 32f; }};
+                layerOffset = 10f;
+                eyeRadius = 2f;
+
+                chargeSound = Z_Sounds.energyCharge;
+                shootSound = Z_Sounds.energyBlast;
+
+                // ★ PU132 此处缺 bullet (半成品): 补齐 T4 双联螺旋穿透光矛
+                bullet = new HelixLaserBulletType(680f){{
+                    width = 34f;
+                    length = 340f;
+                    lifetime = 42f;
+                    sideLength = 42f;
+                    sideWidth = 2.2f;
+                    sideAngle = 40f;
+
+                    // 双重螺旋 (6 条丝带, 大摆幅) + 加宽冲刺线
+                    swirlAmount = 6;
+                    swirlScale = 14f;
+                    swirlMagnitude = 10f;
+                    swirlThickness = 1.5f;
+                    swirlColor = UnityPal.monolith;
+                    swirlColorDark = UnityPal.monolithDark;
+                    dashWidth = 14f;
+                    dashThickness = 2f;
+                    dashColor = UnityPal.monolithLight;
+                    dashColorDark = UnityPal.monolith;
+
+                    // 光束配色跟碑石蓝走 (内芯提亮为浅蓝白, 不出现纯白闪)
+                    colors = new Color[]{
+                        UnityPal.monolith.cpy().a(0.4f),
+                        UnityPal.monolithLight,
+                        UnityPal.monolithLight.cpy().lerp(Color.white, 0.55f)
+                    };
+
+                    // 沿途碑石蓝闪电, 强化 T4 光矛的存在感
+                    lightning = 3;
+                    lightningColor = UnityPal.monolithLight;
+                    lightningDamage = 55f;
+                    lightningLength = 6;
+                    lightningLengthRand = 4;
+                    lightningSpacing = 48f;
+                    lightningAngleRand = 25f;
+                    lightningDelay = 1.5f;
+
+                    // 开火/命中/消散特效统一取弹体色 (CombatFx 全按 e.color 着色)
+                    hitColor = UnityPal.monolithLight;
+                    hitEffect = despawnEffect = CombatFx.laserHit;
+                    shootEffect = CombatFx.laserShoot;
+                    smokeEffect = CombatFx.laserHit;
+                    laserEffect = Fx.none;
                 }};
             }});
         }};

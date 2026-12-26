@@ -45,7 +45,9 @@ public class Z_Overwriter{
         // ★ Blocks 中的字段声明为 Block 类型, 需强转为具体工厂类
         ((UnitFactory)airFactory).plans.add(
             new UnitFactory.UnitPlan(caelifera, 60f * 25f, ItemStack.with(Items.silicon, 15, Items.titanium, 25)),
-            new UnitFactory.UnitPlan(discharge, 60f * 25f, ItemStack.with(Items.silicon, 15, Items.titanium, 25))
+            new UnitFactory.UnitPlan(discharge, 60f * 25f, ItemStack.with(Items.silicon, 15, Items.titanium, 25)),
+            // 能量环飞行线 T1: 游离 (stray) 由空军工厂直接生产, 后续经重构器升到 T4
+            new UnitFactory.UnitPlan(stray, 60f * 25f, ItemStack.with(Items.silicon, 15, Items.titanium, 25))
         );
 
         // 陆军工厂: 巨石系列基础单位 (PU132 原版无配方, 参照 caelifera 材料添加)
@@ -68,6 +70,8 @@ public class Z_Overwriter{
             // Scar 系列 T1→T2: hovos → ryzer
             new UnitType[]{hovos, ryzer}
         );
+        // 能量环飞行线 T1→T2: stray → tendence
+        ((Reconstructor)additiveReconstructor).upgrades.add(new UnitType[]{stray, tendence});
 
         // 乘法重构器 (T2→T3): PU132 原版: schistocerca→anthophila, pedestal→pilaster
         ((Reconstructor)multiplicativeReconstructor).upgrades.add(
@@ -77,6 +81,8 @@ public class Z_Overwriter{
             // Scar 系列 T2→T3: ryzer → zena
             new UnitType[]{ryzer, zena}
         );
+        // 能量环飞行线 T2→T3: tendence → liminality
+        ((Reconstructor)multiplicativeReconstructor).upgrades.add(new UnitType[]{tendence, liminality});
 
         // 指数重构器 (T3→T4): PU132 原版: anthophila→vespula, pilaster→pylon
         ((Reconstructor)exponentialReconstructor).upgrades.add(
@@ -86,6 +92,8 @@ public class Z_Overwriter{
             // Scar 系列 T3→T4: zena → sundown
             new UnitType[]{zena, sundown}
         );
+        // 能量环飞行线 T3→T4: liminality → calenture (单独 add: arc Seq 的 add 只支持定长重载)
+        ((Reconstructor)exponentialReconstructor).upgrades.add(new UnitType[]{liminality, calenture});
 
         // 四次重构器 (T4→T5): PU132 原版: vespula→lepidoptera, pylon→monument
         ((Reconstructor)tetrativeReconstructor).upgrades.add(
