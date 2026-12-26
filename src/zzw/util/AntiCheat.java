@@ -73,8 +73,8 @@ public class AntiCheat{
     public static boolean debugSampler = Boolean.getBoolean("zzw.debugSampler");
     /** 连续异常采样达到该次数后抹除 (与文档中的"累计 5 次"保持一致)。 */
     private static final int maxSamplerPenalties = 5;
-    /** 一次"已验证伤害"后的豁免窗口 (帧), 期间不累计惩罚。 */
-    private static final float verifyExemptFrames = 3f * 60f;
+    /** 一次"已验证伤害"后的豁免窗口 (帧), 期间不累计惩罚 (与 PU132 一致: 2 秒)。 */
+    private static final float verifyExemptFrames = 2f * 60f;
 
     /** 流血状态表 (与 statusMap 同步维护)。 */
     private static final Seq<DisableRegenStatus> status = new Seq<>();

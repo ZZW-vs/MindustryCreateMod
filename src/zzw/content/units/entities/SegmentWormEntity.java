@@ -263,6 +263,10 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
     protected float immunity = 1f;
     /** 流氓伤害抗性 (受击递增, 缓慢衰减, PU132 EndWormUnit.rogueDamageResist) */
     protected float rogueDamageResist = 1f;
+    /** 台账上限 (PU132 EndWormUnit.lastMaxHealth: 单次伤害上限按它计算) */
+    protected float lastMaxHealth = 0f;
+    /** 无敌帧计时 (PU132 EndWormUnit.invTime: 未满 30 tick 完全免伤) */
+    protected float invTime = 0f;
 
     /** 液压装饰 (WormDecal), 按头部 type.name 查找 (仅 oppression 有, 其他单位为 null) */
     public static final arc.struct.ObjectMap<String, WormDecal> wormDecals = new arc.struct.ObjectMap<>();
@@ -452,22 +456,23 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
             health = lastHealth;
         }
         if (endCheat) {
-            // ★ End 虫: 台账独立, 只允许治疗抬高台账, 绝不允许显示血量把台账拉低。
-            //   旧实现每帧 lastHealth = health, 台账会随原始伤害一起归零,
-            //   导致 kill()/destroy() 时台账已不足 → 复活时有时无。
-            if (lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
-                if (health > lastHealth) lastHealth = health;
-                if (health <= 0f) health = lastHealth;
-                dead = false;
-            }
+            // ★ End 虫 (PU132 EndWormUnit.update): 台账为权威血量,
+            //   - 显示血量低于台账时按台账补回 (被作弊清零/秒杀时回溯);
+            //   - 台账上限与显示上限互为备份;
+            //   - 台账 > 0 时不允许停留在死亡状态。
+            if (lastHealth > health) health = Math.min(lastHealth, maxHealth);
+            if (lastMaxHealth > maxHealth || Float.isNaN(maxHealth)) maxHealth = lastMaxHealth;
+            if (lastHealth > 0 && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) dead = false;
         } else {
             // 普通多节虫保持旧同步 (它们没有独立台账)
             lastHealth = health;
         }
+        lastMaxHealth = Math.max(lastMaxHealth, maxHealth);
 
         super.update();
 
-        // ★ 防秒杀: 抗性衰减 (PU132 EndWormUnit.update L38-43)
+        // ★ 防秒杀: 抗性衰减 + 无敌帧推进 (PU132 EndWormUnit.update)
+        invTime += Time.delta;
         immunity = Math.max(1f, immunity - (Time.delta / 2f));
         rogueDamageResist = Math.max(1f, rogueDamageResist - Time.delta);
 
@@ -742,6 +747,10 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
         }
         if (Float.isNaN(amount) || Float.isInfinite(amount) || amount <= 0f) return;
 
+        // ★ 30 tick 无敌帧 (PU132 EndWormUnit.damage: invTime < 30f 完全免伤)
+        if (invTime < 30f) return;
+        invTime = 0f;
+
         // ★ 受伤过快判定 (记忆/台账介入): 1 秒窗口内累计原始伤害超过最大生命 15% 的部分,
         //   按 50% 额外压入真实血量台账, 让爆发/持续高 DPS 更快耗尽"隐藏血量", 避免无脑硬复活。
         if (Time.time - fastDamageStart > zzw.content.units.anticheat.EndCheatVars.FAST_DAMAGE_WINDOW) {
@@ -759,26 +768,29 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
             }
         }
 
-        // ★ 单次上限 = max(2000, 剩余血量 5%)
-        float max = Math.max(2000f, lastHealth / 20f);
-        float trueDamage = Math.min(amount, max);
+        // ★ 单次上限 (PU132 EndWormUnit.damage):
+        //   上限 = max(220, 台账上限/700); 实际伤害 = clamp(伤害/immunity/rogueDamageResist, 0, 上限);
+        //   超过上限×1.5 的部分按平方累积免疫, 同时流氓伤害抗性递增 (越打越硬)。
+        if (lastMaxHealth <= 0f) lastMaxHealth = maxHealth;
+        float max = Math.max(220f, lastMaxHealth / 700f);
+        float trueDamage = Mathf.clamp(amount / immunity / rogueDamageResist, 0f, max);
+        rogueDamageResist += 1.5f;
+        max *= 1.5f;
+        immunity += (float)Math.pow(Math.max(amount - max, 0f) / max, 2f) * 2f;
 
-        // ★ 只有超量伤害才触发抗性 (正常弹丸不再被抗性削减)
-        if (amount > max) {
-            rogueDamageResist = Math.min(rogueDamageResist + 0.5f, 5f);
-            float immunityAdd = (float)Math.pow((amount - max) / max, 2) * 2f;
-            immunity = Math.min(immunity + Math.min(immunityAdd, 10f), 100f);
-            trueDamage = max / immunity / rogueDamageResist;
-        }
-
-        // ★ 扣真实血量 (同步写入模组内部哈希台账)
+        // ★ 只扣台账, 显示血量随后同步台账 (台账即权威血量)
+        hitTime = 1f;
         lastHealth -= trueDamage;
+        if (lastHealth < 0f) lastHealth = 0f;
         zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
-        super.damage(trueDamage);
+        health = Mathf.clamp(lastHealth, 0f, maxHealth);
 
         // ★ 血量分布效率: 按"本次伤害占最大血量的比例"衰减, 不再是一下子清零
         healthDistributionEfficiency = Mathf.clamp(
             healthDistributionEfficiency - amount / Math.max(1f, maxHealth) * 300f);
+
+        // ★ 台账 ≤ 0 的瞬间触发复活 / 真死 (不依赖显示血归零)
+        if (lastHealth <= 0f && !reviveCheat()) super.kill();
     }
 
     /** 治疗同步回内部台账 (End 虫), 保证被动回血不会让台账落后于显示血量 */
@@ -792,33 +804,55 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
     }
 
     /**
-     * ★ 死亡拒绝 (移植自 PU132 EndWormUnit.kill/destroy L46-62)
-     * 真实血量 > 0 时拒绝死亡, 增加大量抗性
+     * ★ 复活 (移植自 PU132 EndWormUnit.kill/destroy + 用户的 End 复活口径)。
+     *
+     * <p>台账回充到 {@code maxHealth * 25%} + 红色蓄力特效 + 抗性提升;
+     * 复活额度用尽或被 {@link zzw.util.PurgeSeal} 封印时返回 false, 调用方走原版死亡链。</p>
+     */
+    protected boolean reviveCheat(){
+        // ★ 终局炮台封印: 被湮灭时不走任何复活逻辑
+        if (zzw.util.PurgeSeal.isSealed(this)) return false;
+        if (revivesUsed >= reviveLimit()) return false;
+
+        revivesUsed++;
+        immunity += 100f;
+        float reviveHp = maxHealth * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
+        lastHealth = reviveHp;
+        zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
+        health = Mathf.clamp(reviveHp, 0f, maxHealth);
+        fastDamage = 0f;
+        fastDamageStart = 0f;
+        hitTime = 1f;
+        dead = false;
+        // ★ 清掉死亡瞬间遗留的速度与武器状态, 避免复活后原地抽搐/疯狂开火
+        vel.setZero();
+        for (mindustry.entities.units.WeaponMount wm : mounts) {
+            if (wm == null) continue;
+            wm.reload = wm.weapon != null ? wm.weapon.reload : 0f;
+            wm.heat = 0f;
+            wm.warmup = 0f;
+            wm.charge = 0f;
+            wm.recoil = 0f;
+            wm.side = false;
+            wm.shoot = false;
+            wm.charging = false;
+            wm.bullet = null;
+        }
+        zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
+        return true;
+    }
+
+    /**
+     * ★ 死亡拒绝 (移植自 PU132 EndWormUnit.kill/destroy)
+     * 台账 > 0 或复活额度未用尽时拒绝死亡并复活
      */
     @Override
-    public void kill() {
-        if (endCheat) lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
-        if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
-            revivesUsed++;
-            // 还有血量时拒绝死亡，但不再增加大量抗性
-            immunity += 100f;
-            // ★ 复活表现 (PU132 EndComp): 只回充台账的 25% + 红色粒子蓄力特效。
-            //   旧实现不扣台账, 每次复活都凭空回血, 复活次数用完前几乎打不死。
-            float reviveHp = Math.min(lastHealth, maxHealth)
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
-            lastHealth = reviveHp;
-            zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
-            // ★ 与 EndGroundUnit/EndLegsUnit/EndInvisibleUnit 统一: 复活只回充台账的 25%,
-            //   不再用 Math.max 保留死亡前的高血量 (否则等于每次复活都少扣一次血)。
-            health = reviveHp;
-            fastDamage = 0f;
-            fastDamageStart = 0f;
-            hitTime = 1f;
-            zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
-            dead = false;
-            return;
+    public void kill(){
+        if (endCheat) {
+            lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
+            if (reviveCheat()) return;
         }
-        // lastHealth <= 100 时允许死亡
+        // 真实死亡: 台账清零并注销
         lastHealth = 0f;
         if (endCheat) zzw.content.units.anticheat.EndHealthLedger.put(this, 0f);
         super.kill();
@@ -826,28 +860,14 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
 
     /**
      * ★ 死亡拒绝 + 销毁段身
-     * 真实血量 > 0 时拒绝死亡 (PU132 EndWormUnit.destroy L47-53)
-     * 真正死亡时销毁所有段身 (PU132 WormDefaultUnit.destroy L234-267, 简化版)
+     * 台账 > 0 或复活额度未用尽时拒绝死亡 (PU132 EndWormUnit.destroy)
+     * 真正死亡时销毁所有段身 (PU132 WormDefaultUnit.destroy, 简化版)
      */
     @Override
     public void destroy() {
-        if (endCheat) lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
-        if (endCheat && lastHealth > 100f && revivesUsed < reviveLimit() && !zzw.util.PurgeSeal.isSealed(this)) {
-            revivesUsed++;
-            // ★ 复活表现 (PU132 EndComp): 只回充台账的 25% + 红色粒子蓄力特效
-            immunity += 3500f;
-            float reviveHp = Math.min(lastHealth, maxHealth)
-                    * zzw.content.units.anticheat.EndCheatVars.REVIVE_HEAL_RATIO;
-            lastHealth = reviveHp;
-            zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
-            // ★ 与 kill() 分支及其他 End 实体统一: 复活血量直接取台账的 25%。
-            health = reviveHp;
-            fastDamage = 0f;
-            fastDamageStart = 0f;
-            dead = false;
-            hitTime = 1f;
-            zzw.content.units.effects.SpecialFx.endDeny.at(x, y, rotation, this);
-            return;
+        if (endCheat) {
+            lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
+            if (reviveCheat()) return;
         }
         lastHealth = 0f;
         if (endCheat) zzw.content.units.anticheat.EndHealthLedger.put(this, 0f);
@@ -1441,17 +1461,19 @@ public class SegmentWormEntity extends UnitEntity implements zzw.content.Faction
             revivesUsed = 0;
             fastDamageStart = 0f;
             fastDamage = 0f;
+            invTime = 0f;
             cheatInitialized = true;
             if (type != null) lastHealth = type.health;
         } else if (endCheat) {
             // ★ 重新加入世界: 从台账恢复, 不在 add() 里回满血 / 重置复活次数
             lastHealth = zzw.content.units.anticheat.EndHealthLedger.get(this, lastHealth);
         }
-        // ★ 防秒杀: 初始化真实血量 (PU132 EndWormUnit.setType L90)
+        // ★ 防秒杀: 初始化真实血量 (PU132 EndWormUnit.setType)
         if (!endCheat && lastHealth <= 0f && type != null) {
             lastHealth = type.health;
         }
         if (endCheat) {
+            if (lastMaxHealth <= 0f) lastMaxHealth = maxHealth > 0f ? maxHealth : type.health;
             // 写入模组内部哈希台账, 外部清零字段后仍可回溯
             zzw.content.units.anticheat.EndHealthLedger.put(this, lastHealth);
         }
