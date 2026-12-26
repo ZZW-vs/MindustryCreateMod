@@ -322,6 +322,13 @@
 - 合并时有烟雾效果和延迟检查
 
 ## 更新日志
+- **补齐"有单位、无生成方式"的生产链（12 个单位可造）**
+  - 治疗机线 cherub → malakhim → seraphim → erelim → ophanim：空军工厂生产 cherub（硅 15 + 钛 25 / 25 秒），之后依次接原版加法 / 乘法 / 指数 / 四次重构器
+  - Scar 飞行线 whirlwind → jetstream → vortex：空军工厂生产 whirlwind（同量级配方），加法 / 乘法重构器升级
+  - 巨石辅助无人机 adsect → comitate：空军工厂生产 adsect，加法重构器升级（科技树位置不变，仍挂 dagger 之后）
+  - 虚空容器 void-vessel、弧光 deviation：并入 advance-constructor 的 4 级生产（按血量排在 enigma 与 chronos / opticaecus 之间），材料沿用该级既有的铜/铅/硅/玻璃/塑钢/电涌/相织物/石墨/钍/铀，不新增资源链
+  - 异象 anomaly：由 recursive-reconstructor 的 T6→T7 档从弧光 deviation 升级
+  - 仍保留为波次 / 编辑器专属的首领级单位：噬界者 devourer、压迫者 oppression、掠夺者 ravager、荒芜者 desolation、神 kami、天启 apocalypse、渊洋恐惧 thalassophobia、消沉 despondency
 - **单位开火特效与表现整批调整（10 项）**
   - exowalker / lepidoptera 的突刺激光开火闪光由原版白→蓝改为激光绿（`CombatFx.lightningShoot` + `hitColor` 取弹体色），lepidoptera 光束一并统一为同一抹绿
   - citadel 磁轨炮口特效双侧三角由 80/76 收到 40/38（约一半），光源同步缩小，不再横向盖住机体

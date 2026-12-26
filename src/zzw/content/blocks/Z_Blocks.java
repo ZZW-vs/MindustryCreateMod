@@ -532,7 +532,17 @@ public class Z_Blocks {
                     ItemStack.with(Items.copper, 2200, Items.lead, 2000, Items.silicon, 3200, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400, Z_Items.uranium, 200)),
                 
                 new ModularConstructorPlan(Z_Units.enigma, 900f, 3,
-                    ItemStack.with(Items.copper, 1800, Items.lead, 1800, Items.silicon, 2600, Items.metaglass, 600, Items.plastanium, 600, Items.surgeAlloy, 400, Items.phaseFabric, 350, Items.graphite, 800, Items.thorium, 1000, Z_Items.uranium, 150))
+                    ItemStack.with(Items.copper, 1800, Items.lead, 1800, Items.silicon, 2600, Items.metaglass, 600, Items.plastanium, 600, Items.surgeAlloy, 400, Items.phaseFabric, 350, Items.graphite, 800, Items.thorium, 1000, Z_Items.uranium, 150)),
+
+                // ★ 2026-12 补齐: 两个原本"只能编辑器刷"的 End / advance 单位
+                //   虚空容器 void-vessel (13000 血, 介于 enigma 与 chronos 之间) → 4 级
+                new ModularConstructorPlan(Z_Units.voidVessel, 900f, 3,
+                    ItemStack.with(Items.copper, 2000, Items.lead, 1900, Items.silicon, 2900, Items.metaglass, 700, Items.plastanium, 700, Items.surgeAlloy, 500, Items.phaseFabric, 400, Items.graphite, 950, Items.thorium, 1200, Z_Items.uranium, 175)),
+
+                //   弧光 deviation (48000 血, T6 advance 飞行) → 4 级 (略低于 opticaecus 的 60000 档);
+                //   T7 异象 anomaly 由 recursive-reconstructor 从 deviation 升级
+                new ModularConstructorPlan(Z_Units.deviation, 900f, 3,
+                    ItemStack.with(Items.copper, 2400, Items.lead, 1700, Items.silicon, 3400, Items.metaglass, 850, Items.plastanium, 850, Items.surgeAlloy, 650, Items.phaseFabric, 480, Items.graphite, 1150, Items.thorium, 1450, Z_Items.uranium, 230))
             );
 
             consumePower(13f);
@@ -593,6 +603,8 @@ public class Z_Blocks {
 
                 new mindustry.type.UnitType[]{Z_Units.fin, Z_Units.blue}
             );
+            // ★ 2026-12 补齐: advance 飞行线 T6→T7 (deviation 由 advance-constructor 4 级生产)
+            otherUpgrades.add(new mindustry.type.UnitType[]{Z_Units.deviation, Z_Units.anomaly});
             consumePower(5f);
             consume(new mindustry.world.consumers.ConsumeItems(ItemStack.with(Items.silicon, 1200, Items.metaglass, 800, Items.thorium, 700, Items.surgeAlloy, 400, Items.plastanium, 600, Items.phaseFabric, 350)));
             consumeLiquid(mindustry.content.Liquids.cryofluid, 7f);

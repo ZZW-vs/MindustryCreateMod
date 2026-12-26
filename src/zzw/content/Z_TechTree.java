@@ -384,6 +384,24 @@ public class Z_TechTree{
                     });
                 });
             });
+
+            // ★ 治疗机线 (T1-T5): 空军工厂生产 cherub, 后续接原版四重构器 (用户要求并进原版升级链)
+            node(Z_Units.cherub, () -> {
+                node(Z_Units.malakhim, () -> {
+                    node(Z_Units.seraphim, () -> {
+                        node(Z_Units.erelim, () -> {
+                            node(Z_Units.ophanim);
+                        });
+                    });
+                });
+            });
+
+            // ★ Scar 飞行线 (T1-T3): 空军工厂生产 whirlwind, 加法/乘法重构器升级
+            node(Z_ScarUnits.whirlwind, () -> {
+                node(Z_ScarUnits.jetstream, () -> {
+                    node(Z_ScarUnits.vortex);
+                });
+            });
         });
 
         // ★ Koruh 系列机械单位: 挂原版地面工厂之后 (每个单位由其专属机坪生产)
@@ -458,10 +476,16 @@ public class Z_TechTree{
                     node(Z_Units.exowalker);
                 });
 
-                // End 系: enigma → chronos / opticaecus
+                // End 系: enigma → chronos / opticaecus / void-vessel
                 node(Z_Units.enigma, () -> {
                     node(Z_Units.chronos);
                     node(Z_Units.opticaecus);
+                    node(Z_Units.voidVessel);
+                });
+
+                // advance 飞行线: 弧光 (T6, 构造器 4 级) → 异象 (递归重构器 T6→T7)
+                node(Z_Units.deviation, () -> {
+                    node(Z_Units.anomaly);
                 });
 
                 // Scar 系: hovos
