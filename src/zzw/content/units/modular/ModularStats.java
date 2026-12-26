@@ -115,7 +115,8 @@ class ArmourStat extends AdditiveStat{
     @Override
     public void mergePost(ModularPartStatMap id, ModularPart part){
         if(id instanceof ModularUnitStatMap unit){
-            unit.armour = Mathf.log(2, unit.armourPoints);
+            //armourPoints 为 0 时 log2(0) = -Infinity, 护甲会变成负无穷(受击伤害被放大到失控); 钳到 0 等于无装甲
+            unit.armour = Math.max(0f, Mathf.log(2, Math.max(unit.armourPoints, 1f)));
         }
     }
 }
@@ -184,7 +185,8 @@ class EngineStat extends ModularPartStat{
     @Override
     public void mergePost(ModularPartStatMap id, ModularPart part){
         if(id instanceof ModularUnitStatMap map){
-            map.rps = map.powerRpsMul / map.power;
+            //没有引擎时 power 为 0, 0/0 得到 NaN, 会顺着 powerUsage/eff 一路污染速度与转向
+            map.rps = map.power > 0f ? map.powerRpsMul / map.power : 0f;
         }
     }
 
@@ -317,8 +319,9 @@ class WheelStat extends ModularPartStat{
     @Override
     public void mergePost(ModularPartStatMap id, ModularPart part){
         if(id instanceof ModularUnitStatMap map){
-            map.speed = map.speedPower / map.tractionTotal;
-            map.turningspeed = map.turningPower / map.speedPower;
+            //没有轮子时 tractionTotal/speedPower 都是 0, 直接相除会得到 NaN, 让 speed 与 rotateSpeed 全变 NaN
+            map.speed = map.tractionTotal > 0f ? map.speedPower / map.tractionTotal : 0f;
+            map.turningspeed = map.speedPower > 0f ? map.turningPower / map.speedPower : 0f;
         }
     }
 

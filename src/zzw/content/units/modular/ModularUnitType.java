@@ -1,7 +1,6 @@
 package zzw.content.units.modular;
 
 import arc.graphics.Texture;
-import arc.func.Boolf;
 import arc.graphics.Pixmap;
 import arc.graphics.Pixmaps;
 import arc.graphics.g2d.*;
@@ -12,6 +11,8 @@ import arc.util.Log;
 import mindustry.game.*;
 import mindustry.gen.*;
 import mindustry.type.*;
+
+import zzw.content.units.modular.PanelDoodadType.PanelDoodad;
 
 import java.util.Base64;
 
@@ -121,9 +122,14 @@ public class ModularUnitType extends UnitType{
         return unit;
     }
 
+    /** 图集里代表"贴图缺失"的占位图, 烘焙时跳过, 免得图标里全是 error 方块. */
+    private static TextureRegion errorRegion;
+
     /**
-     * 模块化单位没有固定的整图贴图, 这里按模板蓝图把每个零件的图层 (底盘 / 格面装饰 / 顶层装饰)
-     * 用与游戏内 draw 相同的顺序烘焙成一张图标贴图, 让 UI 里的单位图标就是实际拼装后的样子。
+     * 模块化单位没有固定的整图贴图, 这里按模板蓝图、用与游戏内 drawModularBody / drawModularCell 完全相同的
+     * 图层顺序把拼装结果烘焙成一张图标贴图:
+     * 涂装描边 → 部件描边 → 底盘 panelling → 涂装正面 → 部件顶层 → 格面装饰。
+     * 车体表面视觉主要来自涂装(doodad), 只画 panelling/top 会得到一张几乎空白的图。
      */
     public void generateIcon(){
         if(Core.atlas == null) return;
@@ -138,43 +144,63 @@ public class ModularUnitType extends UnitType{
                 Log.warn("[modular] @ 的模板蓝图解析失败, 无法生成图标", name);
                 return;
             }
+            errorRegion = Core.atlas.find("error");
 
             int cell = 16;
             int w = c.parts.length * cell, h = c.parts[0].length * cell;
             Pixmap pix = new Pixmap(w, h);
+            //单位图标按"车头朝上"摆放, 与蓝图编辑器的预览方向一致; 图集像素 y 轴向下, 所以 y 要翻转
+            float s = cell / 16f;
+            float halfW = w * 0.5f, halfH = h * 0.5f;
+            float toPix = cell / (float)ModularPartType.partSize;
 
-            //底盘: 逐格平铺 panelling 并按邻接关系取 autotile 变体, 整车轮廓才铺得满
-            //(此前每个零件只画锚点一格, 3x3 大板 9 格只盖住 1 格, 图标大片空白)
-            Boolf<ModularPart> closed = b -> b != null && !b.type.open;
-            for(int gx = 0; gx < c.parts.length; gx++){
-                for(int gy = 0; gy < c.parts[0].length; gy++){
-                    ModularPart p = c.parts[gx][gy];
-                    if(p == null || p.type.open || p.type.panelling == null) continue;
-                    int idx = TilingUtils.getTilingIndex(c.parts, gx, gy, closed);
-                    drawLayer(pix, p.type.panelling[idx], (gx + 0.5f) * cell, (gy + 0.5f) * cell, cell, cell);
+            Seq<PanelDoodad> doodads = new Seq<>();
+            UnitDoodadGenerator.initDoodads(c.parts.length, doodads, c);
+
+            //1. 涂装描边
+            for(PanelDoodad d : doodads){
+                drawLayer(pix, d.type.outline, halfW + d.x * toPix, halfH - d.y * toPix, s);
+            }
+            //2. 部件描边
+            for(ModularPart p : c.hasCustomDraw){
+                if(p.type.hasExtraDecal && p.type.outline != null){
+                    drawLayer(pix, p.type.outline[p.front], halfW + p.cx * cell, halfH - p.cy * cell, s);
                 }
             }
-            //开放部件(轮子/履带)是程序化绘制, 图标里用部件图标占位整个占位区
-            for(ModularPart part : c.partlist){
-                if(part.type.open && part.type.icon != null && part.type.icon.found()){
-                    drawLayer(pix, part.type.icon, w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell,
-                        part.type.w * cell, part.type.h * cell);
+            //3. 底盘: 与游戏内一致, 每个部件铺一格 panelling, 其余表面交给涂装
+            for(ModularPart p : c.hasCustomDraw){
+                if(p.type.open){
+                    //轮子/履带在游戏里是程序化绘制的履带纹理, 静态图标用部件整图按占位区拉伸占位
+                    TextureRegion tread = p.type.iconOnly ? p.type.icon : p.type.top[0];
+                    drawScaled(pix, tread, halfW + p.cx * cell, halfH - p.cy * cell, p.type.w * cell, p.type.h * cell);
+                }else if(p.type.panelling != null && p.panelingIndexes != null && p.panelingIndexes.length > 0){
+                    drawLayer(pix, p.type.panelling[p.panelingIndexes[0]], halfW + p.ax * cell, halfH - p.ay * cell, s);
                 }
             }
-            //格面装饰
-            for(ModularPart part : c.partlist){
-                ModularPartType t = part.type;
-                if(t.hasCellDecal && t.cell != null && t.cell.length > 0){
-                    drawLayer(pix, t.cell[Math.abs(part.cx) < 0.01f ? 1 : 0],
-                        w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell, t.w * cell, t.h * cell);
+            //4. 涂装正面
+            for(PanelDoodad d : doodads){
+                drawLayer(pix, d.type.front, halfW + d.x * toPix, halfH - d.y * toPix, s);
+            }
+            //5. 部件顶层
+            for(ModularPart p : c.hasCustomDraw){
+                if(p.type.hasExtraDecal && p.type.top != null){
+                    drawLayer(pix, p.type.top[p.front], halfW + p.cx * cell, halfH - p.cy * cell, s);
                 }
             }
-            //顶层装饰
-            for(ModularPart part : c.partlist){
-                ModularPartType t = part.type;
-                if(t.hasExtraDecal && t.top != null && t.top.length > 0){
-                    drawLayer(pix, t.top[part.front],
-                        w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell, t.w * cell, t.h * cell);
+            //6. 格面装饰
+            for(ModularPart p : c.hasCustomDraw){
+                if(p.type.hasCellDecal && p.type.cell != null && p.type.cell.length > 0){
+                    drawLayer(pix, p.type.cell[Math.abs(p.cx) < 0.01f ? 1 : 0], halfW + p.cx * cell, halfH - p.cy * cell, s);
+                }
+            }
+
+            boolean empty = true;
+            for(int y = 0; y < h && empty; y++){
+                for(int x = 0; x < w; x++){
+                    if((pix.get(x, y) & 0xff) != 0){
+                        empty = false;
+                        break;
+                    }
                 }
             }
 
@@ -182,20 +208,52 @@ public class ModularUnitType extends UnitType{
             tex.setFilter(Texture.TextureFilter.linear);
             uiIcon = fullIcon = new TextureRegion(tex);
             pix.dispose();
-            Log.info("[modular] 已为 @ 生成拼装图标 (@x@)", name, w, h);
+            if(empty){
+                Log.warn("[modular] @ 的图标烘焙结果为空: create-panel / create-part-* / create-doodad-* 零件贴图在 assets 里缺失", name);
+            }else{
+                Log.info("[modular] 已为 @ 生成拼装图标 (@x@, 涂装 @ 块)", name, w, h, doodads.size);
+            }
         }catch(Throwable t){
-            Log.warn("[modular] 生成单位图标失败: @", t.toString());
+            Log.warn("[modular] 生成单位图标失败: @", t.getMessage());
         }
     }
 
-    private static void drawLayer(Pixmap dst, TextureRegion reg, float cx, float cy, float tw, float th){
-        if(reg == null || !reg.found()) return;
-        PixmapRegion pr = Core.atlas.getPixmap(reg);
-        Pixmap scaled = Pixmaps.resize(
-            Pixmaps.crop(pr.pixmap, pr.x, pr.y, pr.width, pr.height),
-            Math.max(1, (int)tw), Math.max(1, (int)th)
-        );
+    /** 按贴图原始像素尺寸绘制, s = 每个原始像素在图标里的放大倍数. */
+    private static void drawLayer(Pixmap dst, TextureRegion reg, float cx, float cy, float s){
+        if(reg == null) return;
+        drawScaled(dst, reg, cx, cy, reg.width * s, reg.height * s);
+    }
+
+    /** 按指定尺寸拉伸绘制. */
+    private static void drawScaled(Pixmap dst, TextureRegion reg, float cx, float cy, float tw, float th){
+        if(reg == null || reg.texture == null || reg == errorRegion) return;
+
+        Pixmap page;
+        int sx, sy, sw, sh;
+        if(reg instanceof TextureAtlas.AtlasRegion ar){
+            PixmapRegion pr = Core.atlas.getPixmap(ar);
+            page = pr.pixmap;
+            sx = pr.x;
+            sy = pr.y;
+            sw = pr.width;
+            sh = pr.height;
+        }else{
+            //panelling 是从图集切出来的普通 TextureRegion, Core.atlas.getPixmap(TextureRegion) 会强转
+            //AtlasRegion 抛 ClassCastException, 这里直接用 u/v 换算像素矩形
+            page = Core.atlas.getPixmaps().get(reg.texture);
+            if(page == null) return;
+            int pw = page.getWidth(), ph = page.getHeight();
+            sx = Math.round(reg.u * pw);
+            sy = Math.round(reg.v * ph);
+            sw = Math.max(1, Math.round((reg.u2 - reg.u) * pw));
+            sh = Math.max(1, Math.round((reg.v2 - reg.v) * ph));
+        }
+        if(page == null || page.isDisposed()) return;
+
+        Pixmap crop = Pixmaps.crop(page, sx, sy, sw, sh);
+        Pixmap scaled = Pixmaps.resize(crop, Math.max(1, Math.round(tw)), Math.max(1, Math.round(th)));
         dst.draw(scaled, Math.round(cx - tw * 0.5f), Math.round(cy - th * 0.5f));
         scaled.dispose();
+        crop.dispose();
     }
 }

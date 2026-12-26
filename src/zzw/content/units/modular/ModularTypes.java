@@ -127,7 +127,9 @@ class ModularWheelType extends ModularPartType{
                 }
             }
             if(part.prop_index >= 0){
-                float relativeMotion = vellen + part.cx * Mathf.degreesToRadians * unit.rotateVel() * partSize;
+                //履带滚动要用"沿车头方向的有符号速度": 用 vellen 恒为正, 倒车时履带会继续向前滚
+                float forward = unit.vel().x * Angles.trnsx(unit.rotation(), 1f) + unit.vel().y * Angles.trnsy(unit.rotation(), 1f);
+                float relativeMotion = forward + part.cx * Mathf.degreesToRadians * unit.rotateVel() * partSize;
                 unit.partTransientProp()[part.prop_index] += relativeMotion;
             }
         }

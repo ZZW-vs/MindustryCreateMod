@@ -305,8 +305,9 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
                 part.type.update(this, part);
             });
         }
-        if(construct != null && elevation < 0.01){
-            steerAngle *= 0.98f;
+        //停稳后让前轮回正; 行进中的转向角由 rotateMove 的 lerp 控制, 这里再乘一次 0.98 会和它打架, 永远转不到位
+        if(construct != null && elevation < 0.01f && vel.len2() < 0.001f){
+            steerAngle = Mathf.lerpDelta(steerAngle, 0f, 0.12f);
         }
         if(maxHealth != statHp){
             maxHealth = statHp;
@@ -367,30 +368,33 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
     public void rotateMove(Vec2 vec){
         float vecangle = vec.angle();
         boolean isZero = vec.isZero();
+        //角度差很大时改用差速原地转向
+        boolean pivot = differentialSteer && !isZero
+            && Math.abs(Angles.angleDist(rotation, vecangle)) > rotateSpeed * 16f;
 
-        if(differentialSteer && Math.abs(Angles.angleDist(rotation, vecangle)) > rotateSpeed * 16 && !isZero){
-            //原地转向时主动制动, 否则旧速度会让履带车在没转正前继续向侧面滑
+        if(pivot){
+            //原地转向时主动制动, 否则旧速度会让履带车在没转正前继续横着滑
             vel.approachDelta(Tmp.v2.setZero(), Math.max(speed, 0.5f) * 0.15f);
-            rotateVel = Angles.moveToward(rotation, vecangle, 20 * speed * Math.max(Time.delta, 1) / hitSize()) - rotation;
-            rotation += rotateVel;
         }else{
             moveAt(Tmp.v2.trns(rotation, vec.len()));
+        }
 
-            if(!vec.isZero()){
-                rotateVel = Angles.moveToward(rotation, vecangle, 4 * rotateSpeed * Math.max(Time.delta, 1) * (vec.len() + 0.1f)) - rotation;
-                rotation += rotateVel;
-            }
-        }
-        if(isZero){
-            rotateVel *= 0.8f;
-            steerAngle *= 0.8f;
-        }else{
+        if(!isZero){
+            float rate = pivot
+                ? 20f * speed * Math.max(Time.delta, 1f) / hitSize()
+                : 4f * rotateSpeed * Math.max(Time.delta, 1f) * (vec.len() + 0.1f);
+            rotateVel = Angles.moveToward(rotation, vecangle, rate) - rotation;
+            rotation += rotateVel;
             steerAngle = Mathf.lerpDelta(steerAngle, steerAngle(rotation, vecangle), 0.25f);
-            //履带/轮式车辆只沿车头方向滚动, 去掉横向速度, 避免平移
-            float dx = Angles.trnsx(rotation, 1f), dy = Angles.trnsy(rotation, 1f);
-            float along = vel.x * dx + vel.y * dy;
-            vel.set(dx * along, dy * along);
+        }else{
+            rotateVel *= 0.8f;
         }
+
+        //履带/轮式车辆只能沿车头方向滚动: 前进、倒车、原地转向三种情况都要清掉横向分量,
+        //否则差速转向时残余的旧速度会以侧滑形式拖着车体平移
+        float dx = Angles.trnsx(rotation, 1f), dy = Angles.trnsy(rotation, 1f);
+        float along = vel.x * dx + vel.y * dy;
+        vel.set(dx * along, dy * along);
     }
 
     @Override

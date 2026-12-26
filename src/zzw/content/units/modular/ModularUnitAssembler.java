@@ -391,8 +391,9 @@ public class ModularUnitAssembler extends PayloadBlock{
             dt.setTranslate(x, y);
             dt.setRotation(rotdeg());
             dt.setScale(renderScale);
-            //零件贴图按 16 像素/格绘制, 这里换算到实际格宽, 保证单个零件不会比格子大出一圈
-            dt.texScale = cellSize / 16f;
+            //DrawTransform 的位置已按 renderScale 缩放, 贴图尺寸必须同倍缩放(内部再乘 Draw.scl 把
+            //16 像素/格的原始贴图折算成 world 单位); 原先写成 cellSize/16f 会让 0.25 被乘两次, 零件只有 1/4 大
+            dt.texScale = renderScale;
             if(construct != null && !sandbox && payload == null){
                 for(var part : construct.partlist){
                     if(built.contains(Point2.pack(part.getX(), part.getY()))){
