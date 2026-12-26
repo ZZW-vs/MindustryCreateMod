@@ -105,7 +105,14 @@ public class SubInventoryFragment{
     }
 
     private void takeItem(int requested){
-        if(!build.canWithdraw()) return;
+        // ★ 联机保护: 按住取物期间玩家可能死亡/换单位/变成旁观者, 此时 player.unit() 为 null,
+        //   原实现直接在 UI 帧 update 里解引用 → 空指针把整帧 UI 打断。死亡就收起面板。
+        if(player == null || player.dead() || player.unit() == null){
+            holding = false;
+            hide();
+            return;
+        }
+        if(build == null || !build.isValid() || !build.canWithdraw()) return;
 
         //take everything
         int amount = Math.min(requested, player.unit().maxAccepted(lastItem));

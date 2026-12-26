@@ -57,7 +57,7 @@ public class BlockMerger {
         if (validBlocks == 4) {
             mergingPositions.add(positionKey);
 
-            // 播放烟雾特效
+            // 播放烟雾特效 (纯表现, 两端都播; 不涉及世界结构)
             for (int dx = 0; dx < 2; dx++) {
                 for (int dy = 0; dy < 2; dy++) {
                     Tile t = Vars.world.tile(startX + dx, startY + dy);
@@ -65,34 +65,43 @@ public class BlockMerger {
                 }
             }
 
+            // ★ 联机分工: 世界结构变更 (4 个小方块 → 1 个大方块) 只能由服务端做, 并且必须走
+            //   removeNet/setNet (Call.removeTile/Call.setTile) 广播给客户端。
+            //   客户端不再本地改 tile —— 否则服务端随后发来的 removeTile 会落在客户端已经合并好的
+            //   2x2 多方块代理格上, 把大方块拆成"中间格 + 残缺代理格", 表现为两端看到的方块数量/形状不一致。
+            //   单机 (net 未激活) 下 server 恒为 true, removeNet/setNet 直接走本地实现, 行为与原来一致。
+            boolean server = !Vars.net.client();
+
             // 延迟替换: 给玩家视觉反馈时间
             Timer.schedule(() -> {
-                // 再次检查: 延迟期间方块可能被改
-                boolean stillValid = true;
-                for (int dx = 0; dx < 2; dx++) {
-                    for (int dy = 0; dy < 2; dy++) {
-                        Tile t = Vars.world.tile(startX + dx, startY + dy);
-                        if (t == null || t.block() != smallBlock || t.team() != team) {
-                            stillValid = false;
-                            break;
-                        }
-                    }
-                    if (!stillValid) break;
-                }
-
-                if (stillValid) {
-                    // 移除 4 个小方块
+                if (server) {
+                    // 再次检查: 延迟期间方块可能被改
+                    boolean stillValid = true;
                     for (int dx = 0; dx < 2; dx++) {
                         for (int dy = 0; dy < 2; dy++) {
                             Tile t = Vars.world.tile(startX + dx, startY + dy);
-                            if (t != null) t.remove();
+                            if (t == null || t.block() != smallBlock || t.team() != team) {
+                                stillValid = false;
+                                break;
+                            }
                         }
+                        if (!stillValid) break;
                     }
-                    // 放置大方块
-                    Tile origin = Vars.world.tile(startX, startY);
-                    if (origin != null) {
-                        origin.setBlock(largeBlock, team);
-                        Fx.placeBlock.at(origin.drawx(), origin.drawy());
+
+                    if (stillValid) {
+                        // 移除 4 个小方块
+                        for (int dx = 0; dx < 2; dx++) {
+                            for (int dy = 0; dy < 2; dy++) {
+                                Tile t = Vars.world.tile(startX + dx, startY + dy);
+                                if (t != null) t.removeNet();
+                            }
+                        }
+                        // 放置大方块
+                        Tile origin = Vars.world.tile(startX, startY);
+                        if (origin != null) {
+                            origin.setNet(largeBlock, team, 0);
+                            Fx.placeBlock.at(origin.drawx(), origin.drawy());
+                        }
                     }
                 }
                 mergingPositions.remove(positionKey);

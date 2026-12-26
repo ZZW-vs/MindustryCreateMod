@@ -233,7 +233,11 @@ public class WorldUnitEntity extends UnitEntity {
      */
     @Override
     public boolean canBuild() {
-        return buildMode && Vars.player.unit() == this;
+        // ★ 联机保护: 专用服务器上 Vars.player 为 null (本地玩家不存在),
+        //   而服务端处理玩家状态包时 NetServer 会调用 player.isBuilder() → unit.canBuild(),
+        //   这里不判空就会在每个状态包上抛 NPE (附生大地单位时必现)。
+        //   服务端不负责子世界建造 (子世界由客户端本地推进), 返回 false 即可。
+        return buildMode && Vars.player != null && Vars.player.unit() == this;
     }
 
     // ===== update() (原 WorldComp.update, 去掉 @MethodPriority, 保留 TimeReflect) =====
