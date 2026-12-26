@@ -1,6 +1,7 @@
 package zzw.content.units.modular;
 
 import arc.graphics.Texture;
+import arc.func.Boolf;
 import arc.graphics.Pixmap;
 import arc.graphics.Pixmaps;
 import arc.graphics.g2d.*;
@@ -142,19 +143,35 @@ public class ModularUnitType extends UnitType{
             int w = c.parts.length * cell, h = c.parts[0].length * cell;
             Pixmap pix = new Pixmap(w, h);
 
+            //底盘: 逐格平铺 panelling 并按邻接关系取 autotile 变体, 整车轮廓才铺得满
+            //(此前每个零件只画锚点一格, 3x3 大板 9 格只盖住 1 格, 图标大片空白)
+            Boolf<ModularPart> closed = b -> b != null && !b.type.open;
+            for(int gx = 0; gx < c.parts.length; gx++){
+                for(int gy = 0; gy < c.parts[0].length; gy++){
+                    ModularPart p = c.parts[gx][gy];
+                    if(p == null || p.type.open || p.type.panelling == null) continue;
+                    int idx = TilingUtils.getTilingIndex(c.parts, gx, gy, closed);
+                    drawLayer(pix, p.type.panelling[idx], (gx + 0.5f) * cell, (gy + 0.5f) * cell, cell, cell);
+                }
+            }
+            //开放部件(轮子/履带)是程序化绘制, 图标里用部件图标占位整个占位区
+            for(ModularPart part : c.partlist){
+                if(part.type.open && part.type.icon != null && part.type.icon.found()){
+                    drawLayer(pix, part.type.icon, w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell,
+                        part.type.w * cell, part.type.h * cell);
+                }
+            }
+            //格面装饰
             for(ModularPart part : c.partlist){
                 ModularPartType t = part.type;
-                //底盘
-                if(t.panelling != null && part.panelingIndexes != null && part.panelingIndexes.length > 0){
-                    drawLayer(pix, t.panelling[part.panelingIndexes[0]],
-                        w * 0.5f + part.ax * cell, h * 0.5f + part.ay * cell, cell, cell);
-                }
-                //格面装饰
                 if(t.hasCellDecal && t.cell != null && t.cell.length > 0){
                     drawLayer(pix, t.cell[Math.abs(part.cx) < 0.01f ? 1 : 0],
                         w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell, t.w * cell, t.h * cell);
                 }
-                //顶层装饰
+            }
+            //顶层装饰
+            for(ModularPart part : c.partlist){
+                ModularPartType t = part.type;
                 if(t.hasExtraDecal && t.top != null && t.top.length > 0){
                     drawLayer(pix, t.top[part.front],
                         w * 0.5f + part.cx * cell, h * 0.5f + part.cy * cell, t.w * cell, t.h * cell);

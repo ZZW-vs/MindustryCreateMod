@@ -47,6 +47,8 @@ public class UnitAssemblerArm extends GraphBlock{
     public class UnitAssemblerArmBuild extends GraphBlock.GraphBuild{
         public ModuleConstructing currentJob;
         public ModularUnitAssemblerBuild attached = null;
+        /** 领任务时的机库蓝图版本, 机库换蓝图后旧任务作废. */
+        public int jobVersion = -1;
         ZipperArm arm;
         public float buildProgress = 0;
 
@@ -83,6 +85,12 @@ public class UnitAssemblerArm extends GraphBlock{
         @Override
         public void updateTile(){
             super.updateTile();
+            //机库换了蓝图后手里的任务已作废, 及时放掉, 不然会往新蓝图上错记已建格子
+            if(currentJob != null && (attached == null || jobVersion != attached.blueprintVersion)){
+                currentJob.takenby = -1;
+                currentJob = null;
+                buildProgress = 0;
+            }
             //存档读档后 attached 是空的, 而 onProximityUpdate 不一定触发, 这里定期兜底重连
             if(attached == null && timer(0, 20f)){
                 tryConnect();
@@ -103,6 +111,9 @@ public class UnitAssemblerArm extends GraphBlock{
                             return;
                         }
                         currentJob = attached.getJob(this, item);
+                        if(currentJob != null){
+                            jobVersion = attached.blueprintVersion;
+                        }
                     });
                 }else{
                     buildProgress += edelta() * constructSpeed * torqueEfficiency();

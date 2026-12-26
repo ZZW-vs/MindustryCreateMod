@@ -35,7 +35,6 @@ public class ModularUnitStatMap extends ModularPartStatMap{
 
     @Override
     public void calculateStat(Seq<ModularPart> partseq){
-        Log.info("begining stat calc, " + partseq.size + " parts found");
         pairsStored = 0;
         statPost.clear();
         for(int p_i = 0; p_i < partseq.size; p_i++){

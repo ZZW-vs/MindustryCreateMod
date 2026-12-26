@@ -39,8 +39,10 @@ import static zzw.content.graphics.UnityPal.*;
 class PartsEditorElement extends Element{
     private final Rect scissorBounds = new Rect();
     private final Rect widgetAreaBounds = new Rect();
-    Seq<byte[]> prev = new Seq<>();
-    int index = -1;
+    /** 撤销栈: 每项是一次改动"之前"的完整蓝图快照. */
+    Seq<byte[]> undoStack = new Seq<>();
+    Seq<byte[]> redoStack = new Seq<>();
+    private static final int maxHistory = 64;
 
     public ModularConstructBuilder builder;
     public ModularPartType selected = null;
@@ -146,10 +148,12 @@ class PartsEditorElement extends Element{
         }
         Point2 g = uiToGrid(x, y);
         if(tileValid(g.x, g.y)){
+            byte[] before = builder.exportFull();
+            boolean changed = false;
             if(selected != null){
-                boolean b = builder.placePart(selected, g.x, g.y);
+                changed = builder.placePart(selected, g.x, g.y);
                 placeEffectAt(g.x, g.y, selected.w, selected.h, Color.white);
-                if(b && mirror && mirrorX(g.x) != g.x){
+                if(changed && mirror && mirrorX(g.x) != g.x){
                     builder.placePart(selected, mirrorX(g.x, selected.w), g.y);
                     placeEffectAt(mirrorX(g.x, selected.w), g.y, selected.w, selected.h, Color.white);
                 }
@@ -166,9 +170,13 @@ class PartsEditorElement extends Element{
                             builder.deletePartAt(mirrorX(g.x), g.y);
                         }
                     }
+                    changed = true;
                 }
             }
-            onAction();
+            //确实改动了才入栈, 记录的是改动前的状态, 否则第一次撤销永远无效
+            if(changed && !Arrays.equals(before, builder.exportFull())){
+                onAction(before);
+            }
         }
     }
 
@@ -491,30 +499,31 @@ class PartsEditorElement extends Element{
         selected = null;
     }
 
-    public void onAction(){
-        prev.add(builder.exportFull());
-        if(index != prev.size - 2){
-            prev.removeRange(index + 2, prev.size - 1);
+    /** 记录一次改动前的蓝图快照, 在实际修改生效后调用. */
+    public void onAction(byte[] before){
+        undoStack.add(before);
+        if(undoStack.size > maxHistory){
+            undoStack.removeRange(0, undoStack.size - maxHistory);
         }
-        index++;
+        redoStack.clear();
     }
 
     public void redo(){
-        index++;
-        if(index >= prev.size){
-            index = prev.size - 1;
+        if(redoStack.isEmpty()){
             return;
         }
-        builder.paste(prev.get(index));
+        byte[] state = redoStack.pop();
+        undoStack.add(builder.exportFull());
+        builder.paste(state);
     }
 
     public void undo(){
-        index--;
-        if(index < 0){
-            index = -1;
+        if(undoStack.isEmpty()){
             return;
         }
-        builder.paste(prev.get(index));
+        byte[] state = undoStack.pop();
+        redoStack.add(builder.exportFull());
+        builder.paste(state);
     }
 
     public Seq<EditorEffectWrapper> fx = new Seq<>(false);
@@ -703,6 +712,7 @@ class PartsEditorDialog extends BaseDialog{
     };
 
     Table selectSide;
+    Table infoContent;
     boolean openInfo = false;
 
     public PartsEditorDialog(){
@@ -717,8 +727,11 @@ class PartsEditorDialog extends BaseDialog{
             i.setChecked(editorElement.mirror);
         }).tooltip("mirror").width(64);
         buttons.button(Icon.file, () -> {
+            byte[] before = builder.exportFull();
             builder.clear();
-            editorElement.onAction();
+            if(!Arrays.equals(before, builder.exportFull())){
+                editorElement.onAction(before);
+            }
         }).tooltip("clear").width(64);
         buttons.button(Icon.copy, () -> {
             Core.app.setClipboardText(Base64.getEncoder().encodeToString(builder.exportAndCompress()));
@@ -727,8 +740,11 @@ class PartsEditorDialog extends BaseDialog{
             try{
                 byte[] data = Base64.getDecoder().decode(Core.app.getClipboardText().trim().replaceAll("[\\t\\n\\r]+", ""));
                 ModularConstructBuilder test = ModularConstructBuilder.decompressAndParse(data);
+                byte[] before = builder.exportFull();
                 builder.paste(test);
-                editorElement.onAction();
+                if(!Arrays.equals(before, builder.exportFull())){
+                    editorElement.onAction(before);
+                }
             }catch(Exception e){
                 Vars.ui.showOkText("Uh", "Your code is poopoo (perhaps it's outdated, copied wrong, or just submit a bug report on discord)", () -> {
                 });
@@ -747,7 +763,7 @@ class PartsEditorDialog extends BaseDialog{
         Table editorSide = new Table();
         Table editorGroup = new Table();
         editorGroup.add(editorElement).grow();
-        Table infoContent = new Table();
+        infoContent = new Table();
         editorGroup.add(new Table(t -> {
             t.button(Icon.leftSmall, Styles.emptyTogglei, () -> {
                 if(openInfo){
@@ -792,6 +808,12 @@ class PartsEditorDialog extends BaseDialog{
 
     public void show(byte[] data, Cons<byte[]> modified, Func2<ModularConstructBuilder, Table, ModularPartStatMap> viewer, Boolf<ModularPartType> allowed){
         this.builder.paste(data);
+        //换一台机库打开时, 上一次的撤销历史与侧栏信息全部作废
+        editorElement.undoStack.clear();
+        editorElement.redoStack.clear();
+        editorElement.statmap = null;
+        openInfo = false;
+        infoContent.clear();
 
         avalibleParts.clear();
         for(var part : ModularPartType.partMap){

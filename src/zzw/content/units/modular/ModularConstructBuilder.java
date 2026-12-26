@@ -201,7 +201,6 @@ public class ModularConstructBuilder{
     }
 
     protected byte[] serialise(LongSeq partseq, int offx, int offy, int w, int h){
-        Log.info("serialising construct:" + offx + "," + offy + "," + w + "," + h);
         int headerOffset = 4 + flagsizeBytes;
         byte[] output = new byte[headerOffset + partseq.size * (idSize + 3)];
         writeShort(output, 0, flag);

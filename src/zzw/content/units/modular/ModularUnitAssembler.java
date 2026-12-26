@@ -17,6 +17,8 @@ import mindustry.ui.*;
 import mindustry.world.blocks.payloads.*;
 import zzw.content.units.modular.PanelDoodadType.PanelDoodad;
 
+import java.util.Arrays;
+
 import static mindustry.Vars.content;
 import static zzw.content.units.modular.ModularPartType.*;
 
@@ -37,8 +39,15 @@ public class ModularUnitAssembler extends PayloadBlock{
         solid = false;
         configurable = true;
         config(byte[].class, (ModularUnitAssemblerBuild build, byte[] data) -> {
+            //编辑器每次关闭都会回传一次蓝图, 内容没变时直接忽略, 否则一开一关就白清一遍建造进度
+            if(Arrays.equals(data, build.blueprint.exportFull())){
+                return;
+            }
             build.blueprint.paste(data);
             build.doodads.clear();
+            build.built.clear();
+            //换蓝图后旧的工位任务全部作废, 版本号自增让挂着的机械臂自行放掉手里的活
+            build.blueprintVersion++;
             build.construct = build.blueprint.createConstruct(true);
             for(ModuleConstructing c : build.currentlyConstructing){
                 c.complete();
@@ -163,6 +172,8 @@ public class ModularUnitAssembler extends PayloadBlock{
         public Seq<PanelDoodad> doodads;
         IntSet built = new IntSet();
         public ModularConstruct construct;
+        /** 每次换蓝图自增, 机械臂据此识别手里的任务是否已随旧蓝图作废. */
+        public int blueprintVersion = 0;
 
         public ModularUnitAssemblerBuild(){
             blueprint = new ModularConstructBuilder(unitModuleWidth, unitModuleHeight);
@@ -235,6 +246,10 @@ public class ModularUnitAssembler extends PayloadBlock{
         }
 
         public void createUnit(){
+            //客户端只做本地预测, 真正的 payload 由服务器同步下发, 不然会造出两份
+            if(Vars.net.client()){
+                return;
+            }
             Unit t = Z_ModularUnits.modularUnitSmall.create(team);
             ModularConstruct.cache.put(t, blueprint.createConstruct(true));
             ((ModularUnitc)t).constructdata(ModularConstruct.cache.get(t).compressedData);
@@ -335,6 +350,12 @@ public class ModularUnitAssembler extends PayloadBlock{
         }
 
         public void finishModule(Point2 module){
+            //换蓝图后旧位置可能越界或已经没有零件, 直接忽略, 防止把没造的格子误标成已建
+            if(construct == null || module.x < 0 || module.y < 0
+            || module.x >= construct.parts.length || module.y >= construct.parts[0].length
+            || construct.parts[module.x][module.y] == null){
+                return;
+            }
             if(!built.contains(Point2.pack(module.x, module.y))){
                 built.add(Point2.pack(module.x, module.y));
             }
@@ -346,6 +367,10 @@ public class ModularUnitAssembler extends PayloadBlock{
         }
 
         public boolean constructModule(ModuleConstructing module, Item item){
+            //蓝图更换后旧任务已从列表移除, 机械臂手里可能还捏着引用, 不许再给它计入 built
+            if(!currentlyConstructing.contains(module)){
+                return false;
+            }
             boolean b = module.submitItem(item);
             if(module.total() == 0){
                 currentlyConstructing.remove(module);

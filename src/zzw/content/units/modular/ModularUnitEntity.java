@@ -62,6 +62,13 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
         return ZEntityRegister.classId(ModularUnitEntity.class);
     }
 
+    @Override
+    public void remove(){
+        super.remove();
+        //不然每个阵亡/被清掉的单位都会在 cache 里留一条引用, 越攒越多
+        ModularConstruct.cache.remove(this);
+    }
+
     //==== ModularUnitc accessors ====
 
     @Override
@@ -176,13 +183,10 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
     }
 
     public void applyStatMap(ModularUnitStatMap statmap){
-        Log.info("Applying stats to unit...");
         if(construct.parts.length == 0){
             Log.info("construct has no parts!");
             return;
         }
-        Log.info("Construct size: " + construct.parts.length + " by " + construct.parts[0].length);
-        Log.info(statmap);
         float power = statmap.power;
         float poweruse = statmap.powerUsage;
         float eff = Mathf.clamp(power / poweruse, 0, 1.25f);

@@ -98,12 +98,14 @@ class ModularWheelType extends ModularPartType{
     }
 
     private final DrawTransform dt = new DrawTransform(new Vec2(0, 0), 0);
+    private static final Vec2 drawPos = new Vec2();
 
     @Override
     public void update(Entityc ent, ModularPart part){
         if(ent instanceof ModularUnitc unit){
             float vellen = unit.vel().len();
-            if(!(unit.vel().len() > 0.01f && unit.elevation() < 0.01)){
+            //只在行进且贴地时扬尘; 原条件取反导致静止冒灰、开动反而不冒灰
+            if(vellen > 0.01f && unit.elevation() < 0.01){
                 dt.setTranslate(unit.x(), unit.y());
                 dt.setRotation(unit.rotation());
 
@@ -113,15 +115,14 @@ class ModularWheelType extends ModularPartType{
                 }
 
                 Tmp.v1.set(unit.vel()).scl(dustvel * 40 / vellen);
-                Vec2 nvt = new Vec2();
-                boolean b = part.getY() - 1 < 0 || (unit.construct().parts[part.getX()][part.getY() - 1] != null && unit.construct().parts[part.getX()][part.getY() - 1].type instanceof ModularWheelType);
-                if((Mathf.random() < 0.1) && b){
+                boolean dusty = part.getY() - 1 < 0 || (unit.construct().parts[part.getX()][part.getY() - 1] != null && unit.construct().parts[part.getX()][part.getY() - 1].type instanceof ModularWheelType);
+                if(Mathf.random() < 0.1 && dusty){
                     Tmp.v2.set(part.cx * ModularPartType.partSize, part.ay * ModularPartType.partSize);
                     dt.transform(Tmp.v2);
-                    nvt.set(Tmp.v1.x + Mathf.range(3), Tmp.v1.y + Mathf.range(3));
+                    Tmp.v3.set(Tmp.v1.x + Mathf.range(3), Tmp.v1.y + Mathf.range(3));
                     Tile t = Vars.world.tileWorld(Tmp.v2.x, Tmp.v2.y);
                     if(t != null){
-                        ModularFx.dust.at(Tmp.v2.x, Tmp.v2.y, 0, t.floor().mapColor, nvt);
+                        ModularFx.dust.at(Tmp.v2.x, Tmp.v2.y, 0, t.floor().mapColor, Tmp.v3);
                     }
                 }
             }
@@ -143,12 +144,12 @@ class ModularWheelType extends ModularPartType{
                 rotationOffset = Mathf.clamp(unit.steerAngle(), -steerStr * 20, steerStr * 20);
             }
         }
-        Vec2 pos = new Vec2(part.cx * partSize, part.cy * partSize);
-        transform.transform(pos);
+        drawPos.set(part.cx * partSize, part.cy * partSize);
+        transform.transform(drawPos);
 
         //轮辋也要跟着转向角一起转, 否则只有履带纹理在偏转, 轮子本体看起来不动
         transform.drawRect(outline[0], part.cx * partSize, part.cy * partSize, rotationOffset);
-        drawTreads(pos.x, pos.y, partSize, transform.getRotation() - 90 + rotationOffset, driveDist);
+        drawTreads(drawPos.x, drawPos.y, partSize, transform.getRotation() - 90 + rotationOffset, driveDist);
     }
 
     @Override

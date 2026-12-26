@@ -102,6 +102,10 @@ public class ModularConstruct implements Serializable{
                     hasCustomUpdate.add(part);
                 }
             }
+            //全部零件落格后再算 panelling 的 autotile 索引, 否则相邻装甲板永远用"孤立块"贴图, 接缝没有明暗过渡
+            for(ModularPart part : partlist){
+                part.type.setupPanellingIndex(part, parts);
+            }
         }catch(Exception e){
             Log.err(e.toString());
             StackTraceElement[] est = e.getStackTrace();
@@ -116,7 +120,6 @@ public class ModularConstruct implements Serializable{
     public static ModularConstruct get(byte[] data){
         ConstructDatakey key = new ConstructDatakey(data);
         if(dataCache.containsKey(key)){
-            Log.info("ModularConstruct: created data construct exists!");
             return dataCache.get(key);
         }
         ModularConstructBuilder b = ModularConstructBuilder.decompressAndParse(data);
@@ -129,7 +132,6 @@ public class ModularConstruct implements Serializable{
     public static ModularConstruct get(int w, int h, long[] data){
         ConstructBuildkey key = new ConstructBuildkey(data);
         if(createdCache.containsKey(key)){
-            Log.info("ModularConstruct: created construct exists!");
             return createdCache.get(key);
         }
         ModularConstruct cons = new ModularConstruct(w, h, data);
@@ -157,7 +159,7 @@ public class ModularConstruct implements Serializable{
             c.findRoot();
             c.rebuildValid();
             compressedData = c.exportAndCompress();
-            Log.info("Had to compress from scratch..");
+            Log.debug("ModularConstruct: had to compress from scratch..");
         }
         return compressedData;
     }

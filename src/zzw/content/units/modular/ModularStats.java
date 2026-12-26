@@ -185,7 +185,6 @@ class EngineStat extends ModularPartStat{
     public void mergePost(ModularPartStatMap id, ModularPart part){
         if(id instanceof ModularUnitStatMap map){
             map.rps = map.powerRpsMul / map.power;
-            Log.info("rps: " + map.rps + " | " + map.powerRpsMul + "," + map.power);
         }
     }
 
