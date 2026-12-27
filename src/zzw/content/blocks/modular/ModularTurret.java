@@ -158,7 +158,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         addPart("rgbase", Core.bundle.get("part.unity.rgbase.name"), Core.bundle.get("part.unity.rgbase.info"), PartType.base,
             3, 1, false, false, null, ItemStack.with(Z_Items.nickel, 15, Items.titanium, 20, Items.graphite, 10), all3x1, all3x1,
             new PartStat(PartStatType.hp, 80), new PartStat(PartStatType.support, "3x"), new PartStat(PartStatType.reload, 1.6f),
-            new PartStat(PartStatType.mass, 15), new PartStat(PartStatType.shaftSpd, 25));
+            new PartStat(PartStatType.mass, 15), new PartStat(PartStatType.shaftSpd, 25f));
         addPart("small-adapter", Core.bundle.get("part.unity.small-adapter.name"), Core.bundle.get("part.unity.small-adapter.info"), PartType.base,
             2, 1, false, false, null, ItemStack.with(Z_Items.nickel, 6, Items.titanium, 4), all2x1, all2x1,
             new PartStat(PartStatType.hp, 25), new PartStat(PartStatType.support, "2x"));
@@ -318,7 +318,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         float muzzleLocalY = Float.NEGATIVE_INFINITY;
         float turretRange, baseMaxHp,
             aniProg, aniTime,
-            reloadMult, reloadBonus, bulletDamage, bulletSpeed,
+            reloadMult, reloadBonus, baseReloadMult, bulletDamage, bulletSpeed,
             spreadSum, spreadStat, shaftSpdSum;
         int totalItemCountCost, totalItemCountPaid,
             ammoCapacity, barrels, magazine, shotsTotal, spreadCount;
@@ -357,8 +357,8 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 sub.left();
                 sub.label(() -> PartInfo.text("bar.modular.torque", "转速") + " "
                     + Strings.fixed(networkRps(), 2) + "/" + Strings.fixed(ratedSpeed(), 1) + " r/s   "
-                    + PartInfo.text("bar.modular.torquebonus", "装填") + " +"
-                    + Mathf.round(torqueBoost() * torqueReloadBonus * 100f) + "%")
+                    + PartInfo.text("bar.modular.torquebonus", "装填") + " ×"
+                    + Strings.fixed(baseReloadMult * (1f + reloadBonus) * (1f + torqueBoost() * torqueReloadBonus), 2))
                     .update(l -> l.setColor(validTurret && networkRps() > 0.05f ? Pal.accent : Color.lightGray));
             }).left();
             table.row();
@@ -434,6 +434,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             barrels = 1;
             reloadMult = 0f;
             reloadBonus = 0f;
+            baseReloadMult = 1f;
             bulletDamage = 15f;
             bulletSpeed = 5f;
             spreadSum = 0f;
@@ -462,6 +463,8 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                     case magazine -> magazine += value.asInt();
                     case shots -> shotsTotal += value.asInt();
                     case shaftSpd -> shaftSpdSum += value.asFloat();
+                    // 底座装填倍率: 多块底座取最高值 (rgbase 1.6 → 装填 ×1.6), gbase 的 1f 即不改变
+                    case reload -> baseReloadMult = Math.max(baseReloadMult, value.asFloat());
                     case baseDmg -> bulletDamage = Math.max(bulletDamage, value.asFloat());
                     case baseSpeed -> bulletSpeed = Math.max(bulletSpeed, value.asFloat());
                     case reloadMultiplier -> {
@@ -732,7 +735,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
 
         @Override
         protected float baseReloadSpeed(){
-            return validTurret ? super.baseReloadSpeed() * (1f + reloadBonus) * (1f + torqueBoost() * torqueReloadBonus) : 0f;
+            return validTurret ? super.baseReloadSpeed() * baseReloadMult * (1f + reloadBonus) * (1f + torqueBoost() * torqueReloadBonus) : 0f;
         }
 
         /** 当前扭矩网络转速 (r/s); 没接网络或网络空转时为 0。 */
