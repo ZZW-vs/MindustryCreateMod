@@ -28,6 +28,7 @@ import zzw.content.blocks.units.ModularConstructor;
 import zzw.content.blocks.units.ModularConstructorPart;
 import zzw.content.blocks.units.TerraCore;
 import zzw.content.blocks.units.SelectableReconstructor;
+import zzw.content.blocks.units.UnitSpawner;
 import zzw.content.exp.EField;
 import zzw.content.exp.UnityFx;
 import zzw.content.mechanics.torque.graphs.GraphHeat;
@@ -110,6 +111,9 @@ public class Z_Blocks {
     // ===== PU_V8 移植: 单位工厂 (MechPad) =====
     public static MechPad bufferPad, omegaPad, cachePad;
 
+    // ===== 沙盒工具: 单位生成器 (参考 unitspawner-mod 的 Java 重写版) =====
+    public static UnitSpawner unitSpawner;
+
     // ===== PU132 移植: 模块化构造器 (ModularConstructor) =====
     public static ModularConstructor advanceConstructor;
     public static ModularConstructorPart advanceConstructorModule;
@@ -158,6 +162,7 @@ public class Z_Blocks {
         createPUWalls();
         createTeleUnit();
         createMechPads();
+        createUnitSpawner();
         createModularConstructors();
         createTerraCore();
         createReinforcer();
@@ -443,6 +448,14 @@ public class Z_Blocks {
             craftTime = 130f;
             consumePower(0.8f);
             unitType = Z_KoruhUnits.cache;
+        }};
+    }
+
+    // ===== 沙盒工具: 单位生成器 =====
+    // 参考 unitspawner-mod: 1x1、非实体、逻辑类目、仅沙盒可见 (无建造成本)
+    private static void createUnitSpawner() {
+        unitSpawner = new UnitSpawner("unit-spawner") {{
+            requirements(Category.logic, BuildVisibility.sandboxOnly, ItemStack.with());
         }};
     }
 
