@@ -19,22 +19,21 @@ public class GraphData{
     public static GraphData getConnectSidePos(int index, int size, int rotation){
         int side = index / size;
         side = (side + rotation) % 4;
-        Point2 normal = d4((side + 3) % 4);
-        Point2 tangent = d4((side + 1) % 4);
-        int originX = 0, originY = 0;
-        if(size > 1){
-            originX += size / 2;
-            originY += size / 2;
-            originY -= size - 1;
-            if(side > 0){
-                for(int i = 1; i <= side; i++){
-                    originX += d4x(i) * (size - 1);
-                    originY += d4y(i) * (size - 1);
-                }
-            }
-            originX += tangent.x * (index % size);
-            originY += tangent.y * (index % size);
+        int t = size > 1 ? index % size : 0;
+        // 端口面在方块本地坐标里的起点与切线方向 (0=+x, 1=+y, 2=-x, 3=-y)。
+        // ★ 修复: 原实现用 size/2 推起点再按 size-1 步进, 只有 size 1/2 恰好落在面上;
+        //   size >= 3 时会整体偏移一格 (端口落到方块中线甚至方块外一格),
+        //   中型模块化炮台等大型扭矩方块因此永远接不上传动网络。
+        //   size 1/2 的结果与旧实现完全一致, 不影响已经接对的方块。
+        int originX, originY, stepX, stepY;
+        switch(side){
+            case 0 -> { originX = size - 1; originY = 0; stepX = 0; stepY = 1; }
+            case 1 -> { originX = size - 1; originY = size - 1; stepX = -1; stepY = 0; }
+            case 2 -> { originX = 0; originY = size - 1; stepX = 0; stepY = -1; }
+            default -> { originX = 0; originY = 0; stepX = 1; stepY = 0; }
         }
+        originX += stepX * t;
+        originY += stepY * t;
         return new GraphData(originX, originY, originX + d4x(side), originY + d4y(side), side, index);
     }
 }

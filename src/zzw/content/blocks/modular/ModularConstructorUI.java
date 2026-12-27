@@ -92,21 +92,23 @@ public class ModularConstructorUI extends Element{
             float costInc = modElement.costAccum;
             scrollTable.clearChildren();
             scrollTable.top().left();
+            // 分类内按"总造价从低到高"排序 (同价保持注册顺序), 便宜的零件在前, 便于从零搭起
+            Seq<PartInfo> list = new Seq<>();
+            for(var pinfo : partsConfig){
+                if(!pinfo.cannotPlace && pinfo.category == currentCat) list.add(pinfo);
+            }
+            list.sort((a, b) -> Float.compare(partCost(a), partCost(b)));
             // 自动选中当前分类的第一个可放置零件, 避免"点了网格却没反应"
             if(modElement.partsSelect == null || modElement.partsSelect.cannotPlace || modElement.partsSelect.category != currentCat){
-                for(var pinfo : partsConfig){
-                    if(!pinfo.cannotPlace && pinfo.category == currentCat){
-                        modElement.partsSelect = pinfo;
-                        break;
-                    }
-                }
+                modElement.partsSelect = list.isEmpty() ? null : list.first();
             }
-            for(var pinfo : partsConfig){
-                if(pinfo.cannotPlace || pinfo.category != currentCat) continue;
+            for(var pinfo : list){
                 scrollTable.row();
                 addConsButton(scrollTable, butt -> {
                     butt.top().left().margin(10f).defaults().left().top();
                     butt.add(pinfo.name).width(170f).left().padBottom(2f).row();
+                    // 直接列出关键属性, 不用每个零件都点 info 才知道它干什么
+                    butt.add("[lightgray]" + PartInfo.summary(pinfo)).width(170f).wrap().left().padBottom(4f).row();
                     butt.table(topTable -> {
                         topTable.add(new BorderImage(pinfo.texRegion, 2f)).size(36f).padRight(4f);
                         topTable.button(Tex.whiteui, Styles.clearNonei, 50f, () -> {
@@ -155,6 +157,9 @@ public class ModularConstructorUI extends Element{
         Table leftSide = new Table();
         leftSide.add(catTable).align(Align.left).row();
         leftSide.add(pane).minWidth(200f).maxHeight(400f).align(Align.top).get().setScrollingDisabled(true, false);
+        leftSide.row();
+        // 操作提示: 原来面板上没有任何文字说明, 玩家不知道能右键删零件
+        leftSide.add("[gray]" + PartInfo.text("bar.blueprint.hint", "左键放置 / 右键移除")).left().padTop(6f);
 
         Cons<Table> costCons = cstTable -> {
             cstTable.clearChildren();
@@ -184,6 +189,13 @@ public class ModularConstructorUI extends Element{
         };
         rebuildTotals.run();
         return modElement;
+    }
+
+    /** 零件总造价 (各材料数量之和), 用于零件列表排序。 */
+    static float partCost(PartInfo part){
+        float sum = 0f;
+        for(var stack : part.cost) sum += stack.amount;
+        return sum;
     }
 
     /** 配方网格: 图标 + 数量按固定列宽对齐, 超过 columns 个自动换行。 */
