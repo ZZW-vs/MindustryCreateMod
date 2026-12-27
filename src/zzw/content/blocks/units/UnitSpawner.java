@@ -44,7 +44,7 @@ import static mindustry.Vars.world;
  *   <li>UI 侧单位类型筛选 (全部/地面/空中/海军) 与属性预览;</li>
  *   <li>生成坐标支持按格步进、回到方块中心、精确输入;</li>
  *   <li>生成前校验内部单位/隐藏单位/被禁用单位, 避免刷出引擎实体或崩溃;</li>
- *   <li>方块本身不 tick (update = false), 单位列表惰性缓存, 不做逐帧全量扫描。</li>
+ *   <li>方块本身不 tick (update = false, 仅靠 destructible 保证 Building 存在), 单位列表惰性缓存, 不做逐帧全量扫描。</li>
  * </ul></p>
  */
 public class UnitSpawner extends Block{
@@ -72,7 +72,10 @@ public class UnitSpawner extends Block{
         super(name);
 
         // 参考模组: 1x1 非实体方块, 沙盒逻辑类目, 可配置
+        // 注意: hasBuilding() = destructible || update, 必须保留 destructible,
+        // 否则不会创建 Building, 点击没有配置界面, Tile.breakable() 也全为假 (拆不掉)。
         update = false;
+        destructible = true;
         solid = false;
         hasItems = false;
         configurable = true;
