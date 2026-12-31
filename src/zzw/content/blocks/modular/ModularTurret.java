@@ -249,15 +249,16 @@ public class ModularTurret extends Turret implements GraphBlockBase{
     /**
      * 放置提示: 把需要接转速的那一面标出来。
      *
-     * <p>没有这段提示时玩家只能靠猜, 接线失败也看不出原因, 所以这里直接在端口面画箭头 + 面线,
-     * 并且不调用通用的 {@code graphs.drawPlace()} (那套是给单格方块用的偏移画法)。</p>
+     * <p>没有这段提示时玩家只能靠猜, 接线失败也看不出原因, 所以这里直接在端口面画箭头 + 面线。</p>
      */
     @Override
     public void drawPlace(int x, int y, int rotation, boolean valid){
         int dir = (portSide + (rotation & 3)) & 3;
         float dx = Geometry.d4x(dir), dy = Geometry.d4y(dir);
         float half = size * tilesize * 0.5f;
-        float cx = x * tilesize + half, cy = y * tilesize + half;
+        // ★ x/y 是锚点格 (占地中心格, 奇数 size), 格心世界坐标 = x * tilesize, 塔体中心再加 offset
+        //   (偶数 size 的 offset 才是半格)。上一版按"占地左下角"补了 size/2, 3×3 会把整个箭头推偏 1.5 格。
+        float cx = x * tilesize + offset, cy = y * tilesize + offset;
         Color color = valid ? Pal.accent : Pal.remove;
 
         // 端口面: 沿该面画一条线段

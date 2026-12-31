@@ -20,20 +20,25 @@ public class GraphData{
         int side = index / size;
         side = (side + rotation) % 4;
         int t = size > 1 ? index % size : 0;
-        // 端口面在方块本地坐标里的起点与切线方向 (0=+x, 1=+y, 2=-x, 3=-y)。
-        // ★ 修复: 原实现用 size/2 推起点再按 size-1 步进, 只有 size 1/2 恰好落在面上;
-        //   size >= 3 时会整体偏移一格 (端口落到方块中线甚至方块外一格),
-        //   中型模块化炮台等大型扭矩方块因此永远接不上传动网络。
-        //   size 1/2 的结果与旧实现完全一致, 不影响已经接对的方块。
-        int originX, originY, stepX, stepY;
+        // 端口坐标以"方块锚点格"为原点 —— 即 Building.tileX()/tileY() 那一格。
+        // 所有消费方都是这个基准: Tile.nearby(toPos)、canConnect() 里的 toPos + tileX()、
+        // GraphTorque.drawPlace 里的 x/y, 所以这里绝不能换成"占地内 0..size-1 的索引"。
+        // 锚点格与占地的关系 (见 Tile.setBlock / Edges.getEdges):
+        //   占地 = [锚点 - (size-1)/2, 锚点 + size/2]
+        //   奇数 size 锚点就是占地中心格; 偶数 size 锚点是占地左下角格。
+        // ★ 修复: 上一版把端口写成占地内索引 (0..size-1 起点, 再外推一格),
+        //   只有 size 1/2 恰好与"锚点偏移"重合, size >= 3 会整体外推 (size-1)/2 格,
+        //   端口落到方块外两三格 → 3×3 的装配臂/涡轮/飞轮端口全部落空、接不上网络也收不到转速。
+        int lo = -(size - 1) / 2, hi = size / 2;
+        // fromPos = 端口所在面上的那一格; toPos = 面外一格 (真正与邻居对接的格)。
+        // 切线方向从 lo 排到 hi, 与 Edges.getEdges(size) 的包围盒逐点一致。
+        int fromX, fromY;
         switch(side){
-            case 0 -> { originX = size - 1; originY = 0; stepX = 0; stepY = 1; }
-            case 1 -> { originX = size - 1; originY = size - 1; stepX = -1; stepY = 0; }
-            case 2 -> { originX = 0; originY = size - 1; stepX = 0; stepY = -1; }
-            default -> { originX = 0; originY = 0; stepX = 1; stepY = 0; }
+            case 0 -> { fromX = hi; fromY = lo + t; }
+            case 1 -> { fromX = hi - t; fromY = hi; }
+            case 2 -> { fromX = lo; fromY = hi - t; }
+            default -> { fromX = lo + t; fromY = lo; }
         }
-        originX += stepX * t;
-        originY += stepY * t;
-        return new GraphData(originX, originY, originX + d4x(side), originY + d4y(side), side, index);
+        return new GraphData(fromX, fromY, fromX + d4x(side), fromY + d4y(side), side, index);
     }
 }

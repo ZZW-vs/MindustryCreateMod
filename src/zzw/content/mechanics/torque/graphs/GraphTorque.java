@@ -45,11 +45,12 @@ public class GraphTorque extends Graph{
             if(accept[i] == 0) continue;
             Lines.stroke(3.5f, Color.white);
             GraphData outPos = GraphData.getConnectSidePos(i, size, rotation);
-            // ★ 修复: toPos 是整数格索引而非像素中心, 直接乘 tilesize 会把提示画在格子左下角,
-            //   沿切线方向恒定偏 0.5 格 (3×3 端口位于面中央时最明显)。补半格换算成格子中心。
-            //   rotation 已在 getConnectSidePos 内折算进 side/dir, 半格偏移在格坐标系里恒等, 四个朝向一致。
-            float dx = (outPos.toPos.x + x + 0.5f) * tilesize;
-            float dy = (outPos.toPos.y + y + 0.5f) * tilesize;
+            // ★ toPos 是"锚点格 + 偏移"的格子索引, 而格子索引 x 的世界坐标就是 x * tilesize
+            //   (World.toTile 用的是 Math.round, 格心在 index * tilesize, 不是格子左下角)。
+            //   上一版当成左下角又补了半格, 反而让提示沿对角线整体偏 0.5 格;
+            //   x/y 也不用再减 (size-1)/2 —— 端口坐标已经以锚点格为基准算好了。
+            float dx = (outPos.toPos.x + x) * tilesize;
+            float dy = (outPos.toPos.y + y) * tilesize;
             Point2 dir = Geometry.d4(outPos.dir);
             Lines.line(dx - dir.x, dy - dir.y, dx - dir.x * 2, dy - dir.y * 2);
         }

@@ -247,8 +247,8 @@ public class DriveBelt extends GraphBlock{
                     Drawf.square(b.x, b.y, b.block.size * tilesize / 2f + 1f, Pal.place);
                 }else{
                     Point2 p = Point2.unpack(links.get(i));
-                    // ★ 修复: p 是格子索引, 补半格才是格子中心的像素坐标
-                    Drawf.square((p.x + 0.5f) * tilesize, (p.y + 0.5f) * tilesize, tilesize / 2f + 1f, Pal.place);
+                    // p 是格子索引, 格心就在 p * tilesize (World.toTile 用 Math.round), 不需要补半格
+                    Drawf.square(p.x * tilesize, p.y * tilesize, tilesize / 2f + 1f, Pal.place);
                 }
             }
             Draw.reset();
