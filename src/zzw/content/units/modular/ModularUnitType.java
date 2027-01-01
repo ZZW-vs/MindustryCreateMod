@@ -73,6 +73,23 @@ public class ModularUnitType extends UnitType{
     }
 
     public <T extends Unit & ModularUnitc> void drawModularBody(T unit){
+        // 队伍色底盘光环 + 车头灯, 在混乱战场里更容易辨认
+        if(unit.isAdded()){
+            float pz = Draw.z();
+            Draw.z(pz - 0.02f);
+            float r = unit.hitSize * 0.72f;
+            Draw.color(unit.team.color, 0.16f + arc.math.Mathf.absin(arc.util.Time.time, 12f, 0.07f));
+            Fill.circle(unit.x, unit.y, r);
+            Lines.stroke(1.4f, unit.team.color);
+            for(int i = 0; i < 3; i++) Lines.arc(unit.x, unit.y, r + 2f, 0.16f, arc.util.Time.time * 0.8f + i * 120f);
+            for(int s : new int[]{-1, 1}){
+                float hx = unit.x + arc.math.Angles.trnsx(unit.rotation, unit.hitSize * 0.5f, s * unit.hitSize * 0.25f);
+                float hy = unit.y + arc.math.Angles.trnsy(unit.rotation, unit.hitSize * 0.5f, s * unit.hitSize * 0.25f);
+                mindustry.graphics.Drawf.light(hx, hy, 34f, mindustry.graphics.Pal.lightishOrange, 0.55f);
+            }
+            Draw.reset();
+            Draw.z(pz);
+        }
         applyColor(unit);
         DrawTransform dt = new DrawTransform(new Vec2(unit.x, unit.y), unit.rotation);
         ModularConstruct construct = unit.construct();

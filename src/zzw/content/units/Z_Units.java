@@ -5636,12 +5636,12 @@ public class Z_Units {
         //  - drawBody() 渲染 hack: 子世界建筑物跟随单位移动和旋转
         // ═══════════════════════════════════════════════════════════
         terra = new WorldUnitType("terra") {{
-            health = 26750f;  // 增加血量: 16500 + 10250 = 26750
-            speed = 0.7f;    // 进一步加快移动速度: 0.5f → 0.7f (+40%)
+            health = 38000f;  // 强化版
+            speed = 0.9f;    // 强化版机动
             // ★ 平台碰撞箱: 覆盖 8x18 子世界平台 (hitbox() 重写为随单位旋转的长方形,
             //   8x18 tile = 64x144 像素, hitSize 取长边)
             hitSize = 144f;
-            armor = 32f;     // 提高护甲: 28f → 32f (+14.3%)
+            armor = 44f;
             // 低空飞行单位
             hovering = true;
             lowAltitude = true;
@@ -5655,7 +5655,7 @@ public class Z_Units {
             shadowElevation = 0.1f;
             groundLayer = Layer.darkness + 1f;  // 地面渲染层级
             drawCell = true;
-            rotateSpeed = 1.0f;
+            rotateSpeed = 1.5f;
             // ★ 恢复默认 accel/drag (对齐 PU132 原版 terra):
             //   此前 accel=0.08 / drag=0.03 让平台阻力极低, 任何微小位移都停不下来,
             //   子世界产出单位时的轻微挤动被无限放大 → terra 持续漂移/乱窜。

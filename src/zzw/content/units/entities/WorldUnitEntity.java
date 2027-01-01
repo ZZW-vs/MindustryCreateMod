@@ -107,6 +107,9 @@ public class WorldUnitEntity extends UnitEntity {
     /** 建筑物位置缓存 (update 前保存原始位置, update 后恢复) */
     public transient FloatSeq positions = new FloatSeq();
 
+    /** 甲板纳米修复计时 */
+    protected transient float repairTimer;
+
     /** 工厂方法 (UnitType.constructor 用) */
     public static WorldUnitEntity create() {
         return new WorldUnitEntity();
@@ -340,6 +343,23 @@ public class WorldUnitEntity extends UnitEntity {
             //   否则 Vars.world 会永久遗留为 8x18 子世界 → 下一帧 super.update() 把本体推走 (乱窜)
             popWorld();
             TimeReflect.resetRuns();
+        }
+
+        // 纳米修复: 每秒修复甲板建筑 2% 与本体 60 点耐久
+        if (!Vars.net.client() && (repairTimer += arc.util.Time.delta) >= 60f) {
+            repairTimer = 0f;
+            if (damaged()) heal(60f);
+            for (int i = 0; i < buildings.size; i++) {
+                Building b = buildings.get(i);
+                if (b.dead || !b.damaged()) continue;
+                b.heal(b.maxHealth * 0.02f);
+                if (!Vars.headless) {
+                    mindustry.content.Fx.healBlockFull.at(
+                        x + arc.math.Angles.trnsx(rotation - 90f, b.x - subCX(), b.y - subCY()),
+                        y + arc.math.Angles.trnsy(rotation - 90f, b.x - subCX(), b.y - subCY()),
+                        b.block.size, mindustry.graphics.Pal.heal, b.block);
+                }
+            }
         }
 
         // ★ 回退出厂挤动速度: 抵消建筑 update 期间 PushOutput 加给 terra 的速度

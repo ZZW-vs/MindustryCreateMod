@@ -104,8 +104,14 @@ public class ModularParts{
             usesPower(5, 3, 6);
             weapon(1, new Weapon("create-part-mount-gun"){{
                 rotate = true;
-                reload = 18f;
-                bullet = new BasicBulletType(3f, 11){{
+                reload = 16f;
+                bullet = new BasicBulletType(4f, 15){{
+                    shootEffect = hitEffect = despawnEffect = Fx.none;
+                    shootEffect = zzw.content.blocks.modular.ModularTurretFx.muzzle;
+                    hitEffect = despawnEffect = zzw.content.blocks.modular.ModularTurretFx.hit;
+                    hitColor = backColor = trailColor = Pal.bulletYellowBack;
+                    trailLength = 6;
+                    trailWidth = 1.2f;
                     width = 7f;
                     height = 10f;
                     lifetime = 60f;
@@ -126,14 +132,18 @@ public class ModularParts{
                 ejectEffect = Fx.casing2;
                 shootSound = Sounds.unitExplode1;
                 shootY = 4f;
-                bullet = new BasicBulletType(7f, 40){{
+                bullet = new BasicBulletType(8f, 62){{
+                    trailLength = 10;
+                    trailWidth = 2.2f;
+                    hitColor = backColor = trailColor = Pal.lancerLaser;
+                    smokeEffect = Fx.none;
                     width = 11f;
                     height = 20f;
                     lifetime = 24f;
-                    shootEffect = Fx.shootBig;
-                    splashDamage = 20;
-                    splashDamageRadius = 25;
-                    hitEffect = Fx.blastExplosion;
+                    shootEffect = zzw.content.blocks.modular.ModularTurretFx.blast;
+                    splashDamage = 34;
+                    splashDamageRadius = 32;
+                    hitEffect = despawnEffect = zzw.content.blocks.modular.ModularTurretFx.explosion;
                 }};
             }});
         }};
@@ -155,14 +165,17 @@ public class ModularParts{
                 inaccuracy = 6;
                 shootSound = Sounds.shootArtillery;
                 shootY = 7f;
-                bullet = new ArtilleryBulletType(5f, 50){{
+                bullet = new ArtilleryBulletType(5f, 70){{
+                    hitColor = backColor = trailColor = Pal.lightOrange;
+                    trailLength = 12;
+                    trailWidth = 3f;
                     width = 15f;
                     height = 25f;
                     lifetime = 40;
-                    shootEffect = Fx.shootBig;
-                    splashDamage = 50;
-                    splashDamageRadius = 55;
-                    hitEffect = Fx.blastExplosion;
+                    shootEffect = zzw.content.blocks.modular.ModularTurretFx.blast;
+                    splashDamage = 76;
+                    splashDamageRadius = 62;
+                    hitEffect = despawnEffect = zzw.content.blocks.modular.ModularTurretFx.explosion;
                     fragLifeMin = 0.1f;
                     fragLifeMax = 0.3f;
                     fragBullets = 5;
@@ -192,7 +205,7 @@ public class ModularParts{
                 shootSound = Sounds.shootFlame;
                 shootY = 6f;
                 recoilTime = 15f;
-                bullet = new BulletType(3.35f, 12f){{
+                bullet = new BulletType(3.6f, 16f){{
                     ammoMultiplier = 3f;
                     hitSize = 7f;
                     lifetime = 18f;
@@ -224,8 +237,8 @@ public class ModularParts{
                 shootY = 5f;
                 bullet = new GrenadeBulletType(){{
                     damage = 5;
-                    splashDamage = 45;
-                    splashDamageRadius = 25;
+                    splashDamage = 62;
+                    splashDamageRadius = 34;
                     lifetime = 130;
                     speed = 3;
                     fragLifeMin = 0.1f;
@@ -246,7 +259,7 @@ public class ModularParts{
             requirements(PartCategories.movementUnit, ItemStack.with(Items.copper, 10, Z_Items.nickel, 5));
             health(10);
             mass(15);
-            producesPower(24, 1.04f);
+            producesPower(28, 1.08f);
         }};
         engine = new ModularEngineType("engine"){{
             requirements(PartCategories.movementUnit, ItemStack.with(Z_Items.cupronickel, 90, Items.lead, 50, Items.silicon, 30));
@@ -254,7 +267,7 @@ public class ModularParts{
             h = 3;
             health(90);
             mass(500);
-            producesPower(520, 1.12f);
+            producesPower(620, 1.18f);
         }};
         smallWheel = new ModularWheelType("wheel-small"){{
             requirements(PartCategories.movementUnit, ItemStack.with(Z_Items.nickel, 5));
@@ -302,8 +315,8 @@ public class ModularParts{
                 bullet = new BulletType(){{
                     smokeEffect = Fx.pointHit;
                     hitEffect = Fx.pointHit;
-                    maxRange = 120f;
-                    damage = 9f;
+                    maxRange = 150f;
+                    damage = 14f;
                     speed = 3f;
                 }};
             }});
@@ -373,13 +386,17 @@ public class ModularParts{
                 shootSound = Sounds.unitExplode1;
                 cooldownTime = 120f;
                 shake = 4f;
-                bullet = new BasicBulletType(12f, 1000){{
+                bullet = new BasicBulletType(13f, 1350){{
+                    lightning = 2;
+                    lightningDamage = 45f;
+                    lightningLength = 9;
+                    lightningColor = Pal.bulletYellow;
                     width = 25f;
                     height = 80f;
                     lifetime = 40f;
                     pierce = true;
                     pierceBuilding = true;
-                    pierceCap = 3;
+                    pierceCap = 5;
                     shootEffect = ModularFx.tonkCannon;
                     smokeEffect = ModularFx.tonkCannonSmoke;
                     hitEffect = Fx.massiveExplosion;

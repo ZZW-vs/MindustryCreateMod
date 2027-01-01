@@ -43,7 +43,7 @@ import static mindustry.Vars.*;
  */
 public class ModularConstructorUI extends Element{
     /** 编辑网格单格像素 */
-    static final int CELL = 46;
+    static int CELL = 46;
     static final Color[] colorPorts = new Color[100];
     static ImageButton prevChecked;
     static PartType currentCat;
@@ -72,6 +72,8 @@ public class ModularConstructorUI extends Element{
         pp.gridW = maxW;
         pp.gridH = maxH;
         pp.costAccum = cstacc;
+        // 格子尺寸随网格自适应: 5x5 / 7x7 都显示得足够大
+        CELL = Math.max(30, Math.min(64, 448 / Math.max(maxW, maxH)));
         if(preConfig.isEmpty()){
             for(var pinfo : partsConfig){
                 if(pinfo.prePlace != null) pp.placeTile(pinfo, pinfo.prePlace.x, pinfo.prePlace.y);
@@ -183,7 +185,7 @@ public class ModularConstructorUI extends Element{
         Table totals = new Table();
         Runnable rebuildTotals = () -> costCons.get(totals);
         table.add(leftSide).minWidth(150f).align(Align.top);
-        table.add(modElement).size(520f, 408f);
+        table.add(modElement).size(Math.max(520f, maxW * CELL + 40f), Math.max(408f, maxH * CELL + 36f));
         table.add(totals).minWidth(100f).maxHeight(400f).align(Align.top);
         modElement.onTileAction = () -> {
             rebuildParts.run();
@@ -252,13 +254,28 @@ public class ModularConstructorUI extends Element{
         float gamy = amy - gh * 0.5f;
         Draw.color(UnityPal.bgCol);
         Fill.rect(amx, amy, width, height);
-        Draw.color(UnityPal.blueprintCol);
+        boolean turretGrid = partList.contains(p -> p.part.icon != null);
+        Draw.color(turretGrid ? Color.valueOf("18263a") : UnityPal.blueprintCol);
         Fill.rect(amx, amy, gw, gh);
         // 网格线
         Lines.stroke(1f, Color.white);
         Draw.alpha(0.22f);
         for(int i = 0; i <= gridW; i++) Lines.line(gamx + i * CELL, gamy, gamx + i * CELL, gamy + gh);
         for(int j = 0; j <= gridH; j++) Lines.line(gamx, gamy + j * CELL, gamx + gw, gamy + j * CELL);
+        Draw.color();
+        // 蓝图外框
+        Lines.stroke(3f, UnityPal.blueprintCol.cpy().lerp(Color.white, 0.6f));
+        Lines.rect(gamx - 4f, gamy - 4f, gw + 8f, gh + 8f);
+        // 核心格高亮 (炮台核心固定在正中央, 也是旋转中心)
+        for(var p : partList){
+            if(!p.part.isRoot || p.part.icon == null) continue;
+            float rx = gamx + (p.x + 0.5f) * CELL, ry = gamy + (p.y + 0.5f) * CELL;
+            Draw.color(mindustry.graphics.Pal.accent, 0.12f);
+            Fill.rect(rx, gamy + gh / 2f, CELL, gh);
+            Fill.rect(gamx + gw / 2f, ry, gw, CELL);
+            Lines.stroke(3f, mindustry.graphics.Pal.accent);
+            Lines.square(rx, ry, CELL * 0.5f + 3f + arc.math.Mathf.absin(arc.util.Time.time, 8f, 3f));
+        }
         Draw.color();
         boolean turret = partList.contains(p -> p.part.icon != null);
         if(turret){
@@ -282,6 +299,15 @@ public class ModularConstructorUI extends Element{
                 Draw.color(p.flash % 10 < 5 ? Color.pink : Color.white);
                 p.flash++;
             }else Draw.color();
+            if(p.part.icon != null){
+                Color tint = partTint(p.part.icon);
+                float bx = p.x * CELL + gamx + 3f, by = p.y * CELL + gamy + 3f, bw = p.part.tw * CELL - 6f, bh = p.part.th * CELL - 6f;
+                Draw.color(tint, 0.32f);
+                Fill.crect(bx, by, bw, bh);
+                Lines.stroke(2f, tint);
+                Lines.rect(bx, by, bw, bh);
+                Draw.color();
+            }
             Draw.rect(p.part.texRegion, p.x * CELL + gamx + p.part.tw * CELL / 2f, p.y * CELL + gamy + p.part.th * CELL / 2f, p.part.tw * CELL, p.part.th * CELL);
             // 炮台零件四向通用, 常驻端口菱形只会糊住画面, 仅其它模块化方块显示
             if(p.part.icon == null) drawOpenConnectionPorts(p.part, p.x, p.y, gamx, gamy);
@@ -327,6 +353,20 @@ public class ModularConstructorUI extends Element{
                 Draw.color();
             }
         }
+    }
+
+    static Color partTint(String icon){
+        return switch(icon){
+            case "gbreach" -> mindustry.graphics.Pal.lightOrange;
+            case "grbreach" -> mindustry.graphics.Pal.remove;
+            case "cbreach" -> mindustry.graphics.Pal.lancerLaser;
+            case "clbreach" -> mindustry.graphics.Pal.heal;
+            case "apacker" -> mindustry.graphics.Pal.accent;
+            case "firemod" -> mindustry.graphics.Pal.lightFlame;
+            case "homingmod" -> mindustry.graphics.Pal.sapBullet;
+            case "rad" -> Color.sky;
+            default -> mindustry.graphics.Pal.lightishGray;
+        };
     }
 
     @Override

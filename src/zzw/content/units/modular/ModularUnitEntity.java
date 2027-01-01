@@ -309,6 +309,19 @@ public class ModularUnitEntity extends UnitEntity implements ModularUnitc{
         if(construct != null && elevation < 0.01f && vel.len2() < 0.001f){
             steerAngle = Mathf.lerpDelta(steerAngle, 0f, 0.12f);
         }
+        if(!mindustry.Vars.headless && constructLoaded && vel.len2() > 0.04f && elevation < 0.5f){
+            float back = rotation + 180f, r = hitSize * 0.55f, w = hitSize * 0.35f;
+            if(arc.math.Mathf.chanceDelta(0.45f)){
+                int side = arc.math.Mathf.chance(0.5f) ? 1 : -1;
+                float px = x + arc.math.Angles.trnsx(back, r) + arc.math.Angles.trnsx(rotation + 90f, w * side);
+                float py = y + arc.math.Angles.trnsy(back, r) + arc.math.Angles.trnsy(rotation + 90f, w * side);
+                mindustry.gen.Building under = mindustry.Vars.world.buildWorld(px, py);
+                if(under == null) zzw.content.blocks.modular.ModularTurretFx.trackDust.at(px, py, back, floorOn() == null ? arc.graphics.Color.gray : floorOn().mapColor);
+            }
+            if(arc.math.Mathf.chanceDelta(0.25f)){
+                zzw.content.blocks.modular.ModularTurretFx.exhaust.at(x + arc.math.Angles.trnsx(back, r), y + arc.math.Angles.trnsy(back, r), back);
+            }
+        }
         if(maxHealth != statHp){
             maxHealth = statHp;
         }

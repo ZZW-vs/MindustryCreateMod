@@ -39,11 +39,11 @@ public class TurretDesign{
     public boolean hasRoot;
 
     public static float damageOf(int kind){
-        return kind == GUN ? 16f : kind == GRENADE ? 40f : kind == CANNON ? 34f : 11f;
+        return kind == GUN ? 20f : kind == GRENADE ? 58f : kind == CANNON ? 52f : 12f;
     }
 
     public static float intervalOf(int kind){
-        return kind == GUN ? 28f : kind == GRENADE ? 80f : kind == CANNON ? 48f : 22f;
+        return kind == GUN ? 24f : kind == GRENADE ? 72f : kind == CANNON ? 50f : 18f;
     }
 
     public static int shotsOf(int kind){
@@ -62,9 +62,9 @@ public class TurretDesign{
 
     private static float supportOf(String icon){
         return switch(icon){
-            case "gbase" -> 30f;
-            case "rgbase" -> 60f;
-            case "small-adapter" -> 36f;
+            case "gbase" -> 40f;
+            case "rgbase" -> 80f;
+            case "small-adapter" -> 45f;
             default -> 0f;
         };
     }

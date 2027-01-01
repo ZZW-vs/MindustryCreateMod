@@ -7,6 +7,7 @@ import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
 import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
+import arc.math.Angles;
 import arc.math.Mathf;
 import arc.math.geom.Geometry;
 import arc.math.geom.Point2;
@@ -116,7 +117,8 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             b.splashDamage = dmg * 0.75f;
             b.splashDamageRadius = 30f;
             b.width = b.height = 11f;
-            b.hitEffect = Fx.blastExplosion;
+            b.hitEffect = ModularTurretFx.explosion;
+            b.splashDamageRadius = 40f;
         }else{
             b = new BasicBulletType(kind == TurretDesign.CANNON ? 7.5f : kind == TurretDesign.CHAIN ? 6f : 5f, dmg);
             b.width = kind == TurretDesign.CANNON ? 9f : 7f;
@@ -130,10 +132,23 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         b.ammoMultiplier = 1f;
         Color color = fire ? Pal.lightFlame : item.color.cpy().lerp(Color.white, 0.35f);
         b.backColor = color;
-        b.frontColor = Color.white;
+        b.frontColor = color.cpy().lerp(Color.white, 0.45f);
+        b.hitColor = color;
+        b.shootEffect = b.smokeEffect = Fx.none;
+        if(kind != TurretDesign.GRENADE) b.hitEffect = ModularTurretFx.hit;
+        b.despawnEffect = b.hitEffect;
+        b.lightColor = color;
+        b.lightRadius = 12f;
+        b.lightOpacity = 0.25f;
+        if(kind == TurretDesign.CANNON){
+            b.lightning = 1;
+            b.lightningDamage = 9f;
+            b.lightningLength = 5;
+            b.lightningColor = color;
+        }
         b.trailColor = color;
-        b.trailLength = kind == TurretDesign.CANNON ? 9 : 5;
-        b.trailWidth = kind == TurretDesign.CANNON ? 1.8f : 1.1f;
+        b.trailLength = kind == TurretDesign.CANNON ? 10 : 6;
+        b.trailWidth = kind == TurretDesign.CANNON ? 1.8f : kind == TurretDesign.GRENADE ? 1.7f : 1f;
         if(fire){
             b.status = StatusEffects.burning;
             b.statusDuration = 240f;
@@ -154,7 +169,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
      * 零件会被压成一片色块。2.1 倍让每格约 5.6~6.3 单位, 与贴图本身接近等大,
      * 轮廓和接缝才看得清。</p>
      */
-    public float assemblyScale = 2.45f;
+    public float assemblyScale = 2.15f;
     /** 额定转速换算: 额定转速 (r/s) = 零件 shaftSpd 之和 / 该值 (rgbase 的 25 → 2 r/s, 与旧版手感一致) */
     public float shaftSpdToRps = 12.5f;
     /** 转速达到额定时提供的装填加成上限 */
@@ -406,7 +421,29 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             return setBluePrint(UnityUtils.unpackIntsFromString(s));
         }
 
+        /** 旧版 6x6 / 8x8 蓝图迁移到新网格: 以核心为锚点整体平移, 越界零件舍弃。 */
+        IntSeq migrate(IntSeq s){
+            if(s == null || s.size == gridW * gridH) return s;
+            int old = (int)Math.round(Math.sqrt(s.size));
+            if(old * old != s.size) return s;
+            int rootId = parts.indexOf(p -> p.isRoot) + 1;
+            int root = s.indexOf(rootId);
+            if(root < 0) return s;
+            int dx = gridW / 2 - root / old, dy = gridH / 2 - root % old;
+            IntSeq out = new IntSeq();
+            out.setSize(gridW * gridH);
+            for(int i = 0; i < s.size; i++){
+                int v = s.get(i);
+                if(v <= 0 || v > parts.size) continue;
+                int nx = i / old + dx, ny = i % old + dy;
+                PartInfo p = parts.get(v - 1);
+                if(nx >= 0 && ny >= 0 && nx + p.tw <= gridW && ny + p.th <= gridH) out.set(nx * gridH + ny, v);
+            }
+            return out;
+        }
+
         boolean setBluePrint(IntSeq s){
+            s = migrate(s);
             if(!bluePrint.equals(s)){
                 bluePrint.clear();
                 if(s != null) bluePrint.addAll(s);
@@ -528,7 +565,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                     getPartsConfig(), gridW, gridH, bluePrint, getPartsCategories(), partCostAccum
                 );
                 String[] presetNames = {PartInfo.text("modular.preset.gun", "单管机炮"), PartInfo.text("modular.preset.twin", "双联重炮"),
-                    PartInfo.text("modular.preset.grenade", "燃烧榴弹"), PartInfo.text("modular.preset.chain", "追踪速射")};
+                    PartInfo.text("modular.preset.grenade", "燃烧榴弹"), PartInfo.text("modular.preset.chain", "追踪速射"), PartInfo.text("modular.preset.triple", "三联要塞")};
                 // 一键模板
                 dialog.cont.row();
                 dialog.cont.table(t -> {
@@ -538,7 +575,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                         t.button(presetNames[i], () -> {
                             configure(preset(id));
                             dialog.hide();
-                        }).size(140f, 44f).pad(3f);
+                        }).size(124f, 44f).pad(3f);
                     }
                 }).colspan(3).padTop(6f);
                 // 实时设计分析 (与炮台实体共用 TurretDesign)
@@ -641,7 +678,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                     short paid = read.s();
                     int cur = blueprintRemainingCost.get(item, -1);
                     if(cur != -1){
-                        blueprintRemainingCost.put(item, (paid << 16) + cur);
+                        blueprintRemainingCost.put(item, (Math.min(paid, cur) << 16) + cur);
                         totalItemCountPaid += paid;
                     }
                 }
@@ -752,7 +789,9 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 float spread = (s - (shots - 1) * 0.5f) * 5f + Mathf.range(inaccuracy * design.accuracy);
                 type.create(this, team, mx, my, rotation + spread, 1f, life);
             }
-            (b.kind == TurretDesign.CANNON ? Fx.shootBig : Fx.shootSmall).at(mx, my, rotation);
+            (b.kind == TurretDesign.CANNON || b.kind == TurretDesign.GRENADE ? ModularTurretFx.blast : ModularTurretFx.muzzle)
+                .at(mx, my, rotation, type.hitColor);
+            if(b.kind == TurretDesign.CANNON) mindustry.entities.Effect.shake(1.6f, 6f, this);
             barrelRecoil[i] = 1f;
             curRecoil = 1f;
             heat = 1f;
@@ -935,31 +974,91 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 case "homingmod" -> Pal.sapBullet;
                 case "rad" -> Color.sky;
                 case "rfinder" -> Color.white;
-                default -> null;
+                default -> Pal.lightishGray;
             };
         }
 
         private static float heightOf(PartInfo p){
-            if(p.category == PartType.base) return 2f;
-            if(p.category == PartType.breach) return 4.6f;
-            return p.icon.equals("rfinder") ? 5.4f : p.icon.equals("rad") ? 2.8f : 3.6f;
+            if(p.isRoot) return 4.4f;
+            if(p.category == PartType.base) return 2.4f;
+            if(p.category == PartType.breach) return 4.8f;
+            return 3.6f;
         }
 
-        /** 组装体渲染: 阴影 → 连续的车体底板 → 按远近排序的零件拉伸体与炮管 */
+        private final float[] ox = new float[8], oy = new float[8], tx = new float[8], ty = new float[8];
+
+        /** 八边形倒角拉伸体 (cut = 倒角大小, 单位: 格) */
+        private void slab(float x1, float y1, float x2, float y2, float cut, float h0, float h1, Color color, float alpha, float cos, float sin){
+            float r = color.r, g = color.g, bl = color.b;
+            float[] px = {x1 + cut, x2 - cut, x2, x2, x2 - cut, x1 + cut, x1, x1};
+            float[] py = {y1, y1, y1 + cut, y2 - cut, y2, y2, y2 - cut, y1 + cut};
+            for(int i = 0; i < 8; i++){
+                project(px[i], py[i], h0, cos, sin);
+                ox[i] = wx; oy[i] = wy;
+                project(px[i], py[i], h1, cos, sin);
+                tx[i] = wx; ty[i] = wy;
+            }
+            for(int a = 0; a < 8; a++){
+                int b = (a + 1) % 8;
+                float ex = ox[b] - ox[a], ey = oy[b] - oy[a];
+                float len = Mathf.len(ex, ey);
+                if(len < 0.001f) continue;
+                float nx = ey / len, ny = -ex / len;
+                if(ny >= -0.01f) continue;
+                float light = 0.38f + 0.28f * Mathf.clamp(-nx * 0.7f - ny * 0.3f);
+                Draw.color(r * light, g * light, bl * light, alpha);
+                Fill.quad(ox[a], oy[a], ox[b], oy[b], tx[b], ty[b], tx[a], ty[a]);
+            }
+            Draw.color(r, g, bl, alpha);
+            Fill.quad(tx[0], ty[0], tx[1], ty[1], tx[2], ty[2], tx[3], ty[3]);
+            Fill.quad(tx[0], ty[0], tx[3], ty[3], tx[4], ty[4], tx[7], ty[7]);
+            Fill.quad(tx[7], ty[7], tx[4], ty[4], tx[5], ty[5], tx[6], ty[6]);
+        }
+
+        private void dot(float gx, float gy, float h, float radius, Color color, float alpha, float cos, float sin){
+            project(gx, gy, h, cos, sin);
+            Draw.color(color.r, color.g, color.b, alpha);
+            Fill.circle(wx, wy, radius * cellSize());
+        }
+
+        private void ring(float gx, float gy, float h, float radius, float stroke, Color color, float alpha, float cos, float sin){
+            project(gx, gy, h, cos, sin);
+            Draw.color(color.r, color.g, color.b, alpha);
+            Lines.stroke(stroke * cellSize());
+            Lines.circle(wx, wy, radius * cellSize());
+        }
+
+        /** 组装体渲染: 回转座圈 → 一体化装甲车体 → 炮管 → 功能模块 → 中央能量核心 */
         protected void drawAssembly(float reveal){
             float rot = rotation - 90f, cos = Mathf.cosDeg(rot), sin = Mathf.sinDeg(rot), cell = cellSize();
-            Color hull = Tmp.c1.set(0.33f, 0.34f, 0.37f, 1f);
+            Color accentTeam = team.color;
+            float half = size * tilesize * 0.5f;
 
+            // 回转座圈 (核心位于网格正中, 即旋转中心)
+            Draw.color(0f, 0f, 0f, 0.3f * reveal);
+            Fill.circle(x + 2f, y - 2.5f, half * 0.95f);
+            Draw.color(0.16f, 0.17f, 0.2f, reveal);
+            Fill.poly(x, y, 16, half * 0.86f);
+            Lines.stroke(1.4f);
+            Draw.color(accentTeam, 0.85f * reveal);
+            Lines.poly(x, y, 16, half * 0.86f);
+            for(int i = 0; i < 8; i++){
+                Draw.color(Pal.lightishGray, 0.8f * reveal);
+                Fill.circle(x + Angles.trnsx(rot + i * 45f + 22.5f, half * 0.75f), y + Angles.trnsy(rot + i * 45f + 22.5f, half * 0.75f), 0.9f);
+            }
+
+            // 一体化车体: 描边 → 装甲板 (相邻零件自然融合成整体)
             for(TurretDesign.Placed p : design.placed){
-                project(p.x + p.part.tw * 0.5f, p.y + p.part.th * 0.5f, 0f, cos, sin);
-                Draw.color(0f, 0f, 0f, 0.28f * reveal);
-                Fill.rect(wx + 2f, wy - 2f, p.part.tw * cell * 1.1f, p.part.th * cell * 1.1f, rot);
+                slab(p.x - 0.24f, p.y - 0.24f, p.x + p.part.tw + 0.24f, p.y + p.part.th + 0.24f, 0.4f, 0f, 1f, Tmp.c1.set(0.07f, 0.08f, 0.1f, 1f), reveal, cos, sin);
             }
             for(TurretDesign.Placed p : design.placed){
-                prism(p.x - 0.16f, p.y - 0.16f, p.x + p.part.tw + 0.16f, p.y + p.part.th + 0.16f, 0f, 1.4f, Color.black, 0.75f * reveal, cos, sin);
+                slab(p.x - 0.13f, p.y - 0.13f, p.x + p.part.tw + 0.13f, p.y + p.part.th + 0.13f, 0.32f, 1f, 1.9f, Tmp.c1.set(0.34f, 0.37f, 0.44f, 1f), reveal, cos, sin);
             }
-            for(TurretDesign.Placed p : design.placed){
-                prism(p.x - 0.04f, p.y - 0.04f, p.x + p.part.tw + 0.04f, p.y + p.part.th + 0.04f, 0.6f, 1.6f, hull, reveal, cos, sin);
+
+            // 炮管在模块下层伸出
+            for(int i = 0; i < design.barrels.size; i++){
+                TurretDesign.Barrel b = design.barrels.get(i);
+                drawBarrel(i, b, 3.8f, reveal, cos, sin);
             }
 
             // 画家算法: 屏幕上越靠上 (越远) 的越先画
@@ -971,57 +1070,108 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             for(TurretDesign.Placed p : sortBuffer){
                 float h = heightOf(p.part);
                 float alpha = p.connected ? reveal : 0.35f;
-                Color body = !p.connected ? Pal.remove : p.part.category == PartType.breach ? Tmp.c2.set(0.52f, 0.53f, 0.58f, 1f)
-                    : p.part.category == PartType.base ? Tmp.c2.set(0.43f, 0.41f, 0.40f, 1f) : Tmp.c2.set(0.47f, 0.49f, 0.53f, 1f);
-                prism(p.x + 0.08f, p.y + 0.08f, p.x + p.part.tw - 0.08f, p.y + p.part.th - 0.08f, 1.6f, h, body, alpha, cos, sin);
+                String icon = p.part.icon;
+                Color accent = accentOf(icon);
+                float x1 = p.x + 0.07f, y1 = p.y + 0.07f, x2 = p.x + p.part.tw - 0.07f, y2 = p.y + p.part.th - 0.07f;
+                float mx = p.x + p.part.tw * 0.5f, my = p.y + p.part.th * 0.5f;
+                Color body = !p.connected ? Pal.remove : p.part.category == PartType.breach ? Tmp.c2.set(0.56f, 0.59f, 0.68f, 1f)
+                    : p.part.category == PartType.base ? Tmp.c2.set(0.40f, 0.43f, 0.50f, 1f) : Tmp.c2.set(0.48f, 0.52f, 0.61f, 1f);
+                slab(x1, y1, x2, y2, 0.22f, 1.9f, h, body, alpha, cos, sin);
+                // 顶面内嵌板
+                slab(x1 + 0.12f, y1 + 0.12f, x2 - 0.12f, y2 - 0.12f, 0.16f, h, h + 0.25f, Tmp.c3.set(0.24f, 0.27f, 0.34f, 1f), alpha, cos, sin);
+                float top = h + 0.3f;
+                if(p.part.isRoot) continue;
+                switch(icon){
+                    case "gbreach", "grbreach", "cbreach", "clbreach" -> {
+                        slab(mx - 0.26f, y1 + 0.16f, mx + 0.26f, y2 - 0.16f, 0.12f, top, top + 0.5f, Tmp.c3.set(0.63f, 0.66f, 0.75f, 1f), alpha, cos, sin);
+                        slab(mx - 0.08f, y1 + 0.26f, mx + 0.08f, y2 - 0.26f, 0.06f, top + 0.5f, top + 0.7f, accent, alpha, cos, sin);
+                    }
+                    case "apacker" -> {
+                        for(int i = -1; i <= 1; i++){
+                            dot(mx + i * 0.22f, my, top, 0.1f, accent, alpha, cos, sin);
+                            dot(mx + i * 0.22f, my, top + 0.3f, 0.045f, Color.white, alpha, cos, sin);
+                        }
+                    }
+                    case "firemod" -> {
+                        float pulse = 0.8f + Mathf.absin(Time.time, 7f, 0.2f);
+                        dot(mx, my, top, 0.25f * pulse, accent, alpha, cos, sin);
+                        dot(mx, my, top + 0.3f, 0.12f * pulse, Color.white, alpha * 0.9f, cos, sin);
+                    }
+                    case "homingmod", "rfinder" -> {
+                        ring(mx, my, top, 0.25f, 0.09f, accent, alpha, cos, sin);
+                        dot(mx, my, top + 0.3f, 0.09f, icon.equals("rfinder") ? Pal.lancerLaser : accent, alpha, cos, sin);
+                    }
+                    case "rad" -> {
+                        for(int i = -2; i <= 2; i++){
+                            slab(mx + i * 0.15f - 0.045f, y1 + 0.18f, mx + i * 0.15f + 0.045f, y2 - 0.18f, 0.02f, top, top + 0.6f, accent, alpha, cos, sin);
+                        }
+                    }
+                    default -> {
+                        // 装甲 / 底座: 铆钉 + 队伍色饰条
+                        dot(x1 + 0.28f, y1 + 0.28f, top, 0.07f, accent, alpha, cos, sin);
+                        dot(x2 - 0.28f, y1 + 0.28f, top, 0.07f, accent, alpha, cos, sin);
+                        dot(x1 + 0.28f, y2 - 0.28f, top, 0.07f, accent, alpha, cos, sin);
+                        dot(x2 - 0.28f, y2 - 0.28f, top, 0.07f, accent, alpha, cos, sin);
+                        slab(x1 + 0.28f, my - 0.06f, x2 - 0.28f, my + 0.06f, 0.03f, top, top + 0.2f, accentTeam, alpha, cos, sin);
+                    }
+                }
+            }
 
-                // 功能色带: 一眼区分机炮/榴弹/重炮/链炮与各类辅助件
-                Color accent = accentOf(p.part.icon);
-                if(accent != null){
-                    prism(p.x + 0.16f, p.y + 0.12f, p.x + p.part.tw - 0.16f, p.y + 0.36f, h, h + 0.35f, accent, alpha, cos, sin);
-                }
-
-                TextureRegion tex = p.part.texRegion;
-                if(tex != null && tex.found()){
-                    project(p.x + p.part.tw * 0.5f, p.y + p.part.th * 0.5f, h, cos, sin);
-                    Draw.color(Color.white, alpha);
-                    Draw.rect(tex, wx, wy, p.part.tw * cell * 0.86f, p.part.th * cell * 0.86f, rot);
-                }
-                for(int i = 0; i < design.barrels.size; i++){
-                    TurretDesign.Barrel b = design.barrels.get(i);
-                    if(b.x == p.x && b.y == p.y) drawBarrel(i, b, h - 1.1f, reveal, cos, sin);
-                }
+            // 中央能量核心: 队伍色脉冲 + 旋转弧 (接入转速后转得更快)
+            for(TurretDesign.Placed p : design.placed){
+                if(!p.part.isRoot) continue;
+                float mx = p.x + 0.5f, my = p.y + 0.5f, top = 4.9f;
+                float pulse = 0.85f + Mathf.absin(Time.time, 9f, 0.15f);
+                dot(mx, my, top, 0.44f, Tmp.c3.set(0.1f, 0.11f, 0.14f, 1f), reveal, cos, sin);
+                ring(mx, my, top + 0.1f, 0.42f, 0.08f, accentTeam, reveal, cos, sin);
+                Draw.blend(Blending.additive);
+                dot(mx, my, top + 0.2f, 0.55f * pulse, accentTeam, 0.25f * reveal, cos, sin);
+                Draw.blend();
+                dot(mx, my, top + 0.4f, 0.23f * pulse, accentTeam, reveal, cos, sin);
+                dot(mx, my, top + 0.5f, 0.11f * pulse, Color.white, reveal, cos, sin);
+                project(mx, my, top + 0.5f, cos, sin);
+                float spin = aniTime * (1.5f + torqueBoost() * 6f);
+                Draw.color(Color.white, 0.8f * reveal);
+                Lines.stroke(cell * 0.07f);
+                Lines.arc(wx, wy, cell * 0.33f, 0.18f, spin);
+                Lines.arc(wx, wy, cell * 0.33f, 0.18f, spin + 180f);
+                Drawf.light(wx, wy, 26f, accentTeam, 0.45f * reveal);
             }
         }
 
         private void drawBarrel(int i, TurretDesign.Barrel b, float h, float reveal, float cos, float sin){
             if(b.blocked) return;
             float cell = cellSize();
-            float rec = barrelRecoil[i] * 0.32f;
+            float rec = barrelRecoil[i] * 0.34f;
             float len = barrelLength(b.kind) / cell;
-            float front = b.y + b.h - 0.12f;
+            float front = b.y + b.h - 0.2f;
             int tubes = b.kind == TurretDesign.CHAIN ? 2 : 1;
-            float radius = b.kind == TurretDesign.CANNON ? 0.23f : b.kind == TurretDesign.GRENADE ? 0.34f : b.kind == TurretDesign.CHAIN ? 0.11f : 0.17f;
+            float radius = b.kind == TurretDesign.CANNON ? 0.25f : b.kind == TurretDesign.GRENADE ? 0.34f : b.kind == TurretDesign.CHAIN ? 0.11f : 0.17f;
+            Color accent = accentOf(b.kind == TurretDesign.GUN ? "gbreach" : b.kind == TurretDesign.GRENADE ? "grbreach" : b.kind == TurretDesign.CANNON ? "cbreach" : "clbreach");
             for(int t = 0; t < tubes; t++){
-                float cx = b.x + b.w * 0.5f + (tubes == 2 ? (t == 0 ? -0.2f : 0.2f) : 0f);
+                float cx = b.x + b.w * 0.5f + (tubes == 2 ? (t == 0 ? -0.21f : 0.21f) : 0f);
                 float y0 = front - rec, y1 = front + len - rec;
-                prism(cx - radius, y0, cx + radius, y1, h - 1.4f, h, Tmp.c3.set(0.38f, 0.40f, 0.45f, 1f), reveal, cos, sin);
-                // 圆管高光
-                prism(cx - radius * 0.35f, y0, cx + radius * 0.35f, y1 - 0.06f, h, h + 0.35f, Tmp.c3.set(0.66f, 0.69f, 0.74f, 1f), reveal, cos, sin);
+                // 圆柱炮管: 描边 / 暗面 / 中间调 / 高光
+                slab(cx - radius - 0.07f, y0, cx + radius + 0.07f, y1 + 0.07f, 0.05f, h - 1.6f, h - 0.6f, Tmp.c3.set(0.07f, 0.08f, 0.1f, 1f), reveal, cos, sin);
+                slab(cx - radius, y0, cx + radius, y1, 0.04f, h - 0.6f, h, Tmp.c3.set(0.36f, 0.39f, 0.47f, 1f), reveal, cos, sin);
+                slab(cx - radius * 0.6f, y0, cx + radius * 0.45f, y1, 0.03f, h, h + 0.3f, Tmp.c3.set(0.55f, 0.59f, 0.69f, 1f), reveal, cos, sin);
+                slab(cx - radius * 0.35f, y0, cx - radius * 0.05f, y1, 0.02f, h + 0.3f, h + 0.45f, Tmp.c3.set(0.82f, 0.85f, 0.93f, 1f), reveal, cos, sin);
+                // 护套与能量环
+                slab(cx - radius * 1.3f, y0 + 0.2f, cx + radius * 1.3f, y0 + len * 0.42f, 0.07f, h - 0.4f, h + 0.6f, Tmp.c3.set(0.30f, 0.33f, 0.41f, 1f), reveal, cos, sin);
+                slab(cx - radius * 1.34f, y0 + len * 0.62f, cx + radius * 1.34f, y0 + len * 0.62f + 0.11f, 0.02f, h, h + 0.65f, accent, reveal, cos, sin);
                 // 炮口制退器
-                prism(cx - radius * 1.3f, y1 - 0.22f, cx + radius * 1.3f, y1, h - 1.5f, h + 0.5f, Tmp.c3.set(0.26f, 0.27f, 0.31f, 1f), reveal, cos, sin);
+                slab(cx - radius * 1.4f, y1 - 0.26f, cx + radius * 1.4f, y1 + 0.02f, 0.08f, h - 0.6f, h + 0.75f, Tmp.c3.set(0.24f, 0.26f, 0.33f, 1f), reveal, cos, sin);
+                dot(cx, y1, h + 0.75f, radius * 0.5f, accent, reveal * (0.65f + 0.35f * barrelRecoil[i]), cos, sin);
                 if(barrelRecoil[i] > 0.4f){
                     project(cx, y1 + 0.25f, h, cos, sin);
-                    Draw.color(b.incendiary ? Pal.lightFlame : Pal.lighterOrange, barrelRecoil[i]);
-                    Fill.circle(wx, wy, cell * radius * 1.7f * barrelRecoil[i]);
-                    Drawf.light(wx, wy, 24f * barrelRecoil[i], heatColor, 0.6f);
+                    Drawf.light(wx, wy, 26f * barrelRecoil[i], b.incendiary ? Pal.lightFlame : accent, 0.7f);
                 }
             }
             if(heat > 0.01f){
-                project(b.x + b.w * 0.5f, front, h + 0.5f, cos, sin);
+                project(b.x + b.w * 0.5f, front + len * 0.7f, h + 1f, cos, sin);
                 Draw.blend(Blending.additive);
-                Draw.color(heatColor, heat * 0.5f * reveal);
-                Fill.circle(wx, wy, cell * 0.28f);
+                Draw.color(heatColor, heat * 0.35f * reveal);
+                Fill.circle(wx, wy, cell * 0.22f);
                 Draw.blend();
             }
         }
@@ -1067,6 +1217,15 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 put(bp, "grbreach", cx, cy + 1);
                 put(bp, "firemod", cx - 1, cy + 1);
                 put(bp, "rfinder", cx + 1, cy);
+            }
+            case 4 -> { // 三联要塞
+                put(bp, "rgbase", cx - 1, cy - 1);
+                put(bp, "cbreach", cx - 1, cy);
+                put(bp, "cbreach", cx + 1, cy);
+                put(bp, "gbreach", cx, cy + 1);
+                put(bp, "apacker", cx, cy - 2);
+                put(bp, "rfinder", cx - 2, cy);
+                put(bp, "rad", cx + 2, cy);
             }
             default -> { // 追踪速射
                 put(bp, "rgbase", cx - 1, cy - 1);
