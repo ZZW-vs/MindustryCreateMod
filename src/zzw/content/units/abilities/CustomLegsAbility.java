@@ -53,6 +53,7 @@ public class CustomLegsAbility extends Ability {
     @Override
     public void init(UnitType type) {
         super.init(type);
+        if(mindustry.Vars.headless) return;
         for (LegGroupType gt : legGroups) {
             gt.load();
         }

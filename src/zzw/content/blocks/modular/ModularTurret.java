@@ -1,6 +1,7 @@
 package zzw.content.blocks.modular;
 
 import arc.Core;
+import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Fill;
@@ -15,6 +16,7 @@ import arc.struct.OrderedMap;
 import arc.struct.Seq;
 import arc.util.Strings;
 import arc.util.Time;
+import arc.util.Structs;
 import arc.util.Tmp;
 import arc.util.io.Reads;
 import arc.util.io.Writes;
@@ -73,7 +75,76 @@ public class ModularTurret extends Turret implements GraphBlockBase{
     final TextureRegion[] baseRegions = new TextureRegion[4];
     TextureRegion partsRegion, rootRegion, rootOutlineRegion;
     /** peekAmmo 兜底弹种: 未装完蓝图时避免炮塔更新流程取到 null */
-    static final BulletType dummyBullet = new BasicBulletType(1f, 0f);
+    static BulletType dummyBullet;
+    /** 弹药: 普通炮闩 / 榴弹炮闩可接收的物品及伤害倍率 */
+    static Item[] normalItems, explosiveItems;
+    static float[] normalMul, explosiveMul;
+    /** [炮管类型][弹药序号][标志位: 1=燃烧 2=追踪]; 在内容加载期一次性创建, 运行时不再 new 内容对象 */
+    static BulletType[][][] bullets;
+    /** 每个弹药物品可打出的炮弹数 */
+    static final int shotsPerItem = 4;
+    /** 俯视视角下"高度"在屏幕上的偏移系数 */
+    static final float tilt = 0.55f;
+
+    static void createBullets(){
+        if(bullets != null) return;
+        normalItems = new Item[]{Items.thorium, Items.titanium, Items.graphite, Z_Items.nickel, Items.copper};
+        normalMul = new float[]{1.9f, 1.55f, 1.35f, 1.2f, 1f};
+        explosiveItems = new Item[]{Items.blastCompound, Items.pyratite};
+        explosiveMul = new float[]{1.6f, 1.1f};
+        bullets = new BulletType[4][][];
+        for(int kind = 0; kind < 4; kind++){
+            boolean grenade = kind == TurretDesign.GRENADE;
+            int n = grenade ? explosiveItems.length : normalItems.length;
+            bullets[kind] = new BulletType[n][4];
+            for(int a = 0; a < n; a++){
+                float mul = grenade ? explosiveMul[a] : normalMul[a];
+                Item item = grenade ? explosiveItems[a] : normalItems[a];
+                for(int flags = 0; flags < 4; flags++){
+                    bullets[kind][a][flags] = makeBullet(kind, item, mul, (flags & 1) != 0 || item == Items.pyratite, (flags & 2) != 0);
+                }
+            }
+        }
+        dummyBullet = bullets[TurretDesign.GUN][normalItems.length - 1][0];
+    }
+
+    private static BulletType makeBullet(int kind, Item item, float mul, boolean fire, boolean homing){
+        float dmg = TurretDesign.damageOf(kind) * mul;
+        BasicBulletType b;
+        if(kind == TurretDesign.GRENADE){
+            b = new ArtilleryBulletType(4f, dmg * 0.25f);
+            b.splashDamage = dmg * 0.75f;
+            b.splashDamageRadius = 30f;
+            b.width = b.height = 11f;
+            b.hitEffect = Fx.blastExplosion;
+        }else{
+            b = new BasicBulletType(kind == TurretDesign.CANNON ? 7.5f : kind == TurretDesign.CHAIN ? 6f : 5f, dmg);
+            b.width = kind == TurretDesign.CANNON ? 9f : 7f;
+            b.height = kind == TurretDesign.CANNON ? 16f : 10f;
+            if(kind == TurretDesign.CANNON){
+                b.pierce = true;
+                b.pierceCap = 3;
+            }
+        }
+        b.lifetime = 60f;
+        b.ammoMultiplier = 1f;
+        Color color = fire ? Pal.lightFlame : item.color.cpy().lerp(Color.white, 0.35f);
+        b.backColor = color;
+        b.frontColor = Color.white;
+        b.trailColor = color;
+        b.trailLength = kind == TurretDesign.CANNON ? 9 : 5;
+        b.trailWidth = kind == TurretDesign.CANNON ? 1.8f : 1.1f;
+        if(fire){
+            b.status = StatusEffects.burning;
+            b.statusDuration = 240f;
+        }
+        if(homing){
+            b.homingPower = 0.08f;
+            b.homingRange = 70f;
+        }
+        return b;
+    }
+
     float partCostAccum = 0.2f, autoBuildDelay = 10f;
     int gridW = 1, gridH = 1;
     /**
@@ -83,7 +154,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
      * 零件会被压成一片色块。2.1 倍让每格约 5.6~6.3 单位, 与贴图本身接近等大,
      * 轮廓和接缝才看得清。</p>
      */
-    public float assemblyScale = 2.1f;
+    public float assemblyScale = 2.45f;
     /** 额定转速换算: 额定转速 (r/s) = 零件 shaftSpd 之和 / 该值 (rgbase 的 25 → 2 r/s, 与旧版手感一致) */
     public float shaftSpdToRps = 12.5f;
     /** 转速达到额定时提供的装填加成上限 */
@@ -101,6 +172,8 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         heatColor = Pal.turretHeat;
         shootSound = Sounds.shootDuo;
         buildType = ModularTurretBuild::new;
+
+        createBullets();
 
         config(String.class, (ModularTurretBuild build, String value) -> build.changed = build.setBluePrintFromString(value));
         config(IntSeq.class, (ModularTurretBuild build, IntSeq value) -> build.changed = build.setBluePrint(UnityUtils.unpackInts(value)));
@@ -317,18 +390,12 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         final int[] layerBegin = new int[8], layerEnd = new int[8];
         /** 炮闩层前端在本地 y 上的最大延伸 (即炮口位置) */
         float muzzleLocalY = Float.NEGATIVE_INFINITY;
-        float turretRange, baseMaxHp,
-            aniProg, aniTime,
-            reloadMult, reloadBonus, baseReloadMult, bulletDamage, bulletSpeed,
-            spreadSum, spreadStat, shaftSpdSum;
-        int totalItemCountCost, totalItemCountPaid,
-            ammoCapacity, barrels, magazine, shotsTotal, spreadCount;
-        boolean changed, validTurret,
-            hasBasePart, hasBreachPart,
-            grenadeBreach, normalBreach,
-            normalAmmo, explosiveAmmo,
-            incendiary, homing;
-        BulletType turretBullet;
+        float turretRange, aniProg, aniTime, bulletCredit;
+        int totalItemCountCost, totalItemCountPaid, ammoCapacity, creditIndex;
+        boolean changed, validTurret, creditExplosive;
+        /** 当前蓝图分析结果 (永不为 null) */
+        TurretDesign design = new TurretDesign();
+        float[] cooldown = new float[0], barrelRecoil = new float[0];
 
         float getPaidRatio(){
             if(totalItemCountCost == 0) return 0f;
@@ -359,7 +426,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 sub.label(() -> PartInfo.text("bar.modular.torque", "转速") + " "
                     + Strings.fixed(networkRps(), 2) + "/" + Strings.fixed(ratedSpeed(), 1) + " r/s   "
                     + PartInfo.text("bar.modular.torquebonus", "装填") + " ×"
-                    + Strings.fixed(baseReloadMult * (1f + reloadBonus) * (1f + torqueBoost() * torqueReloadBonus), 2))
+                    + Strings.fixed(design.rateMultiplier() * (1f + torqueBoost() * torqueReloadBonus), 2))
                     .update(l -> l.setColor(validTurret && networkRps() > 0.05f ? Pal.accent : Color.lightGray));
             }).left();
             table.row();
@@ -412,7 +479,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 int value = blueprintRemainingCost.get(item, 0);
                 return (value >>> 16) < (value & mask);
             }
-            return ammoItems.contains(item) && items.get(item) < ammoCapacity;
+            return validTurret && wantsAmmo(item) && items.get(item) < ammoCapacity && items.total() < ammoCapacity * 2;
         }
 
         @Override
@@ -424,152 +491,32 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 if(totalItemCountPaid == totalItemCountCost) applyStats();
                 return;
             }
-            if(ammoItems.contains(item)) items.add(item, 1);
+            if(wantsAmmo(item)) items.add(item, 1);
         }
 
         void resetStats(){
-            if(baseMaxHp > 0f) maxHealth = baseMaxHp;
+            maxHealth = block.health;
+            if(health > maxHealth) health = maxHealth;
             validTurret = false;
             turretRange = range;
             ammoCapacity = 0;
-            barrels = 1;
-            reloadMult = 0f;
-            reloadBonus = 0f;
-            baseReloadMult = 1f;
-            bulletDamage = 15f;
-            bulletSpeed = 5f;
-            spreadSum = 0f;
-            spreadStat = 6f;
-            spreadCount = 0;
-            magazine = 0;
-            shotsTotal = 0;
-            shaftSpdSum = 0f;
-            hasBasePart = hasBreachPart = false;
-            grenadeBreach = normalBreach = false;
-            normalAmmo = explosiveAmmo = false;
-            incendiary = homing = false;
-            ammoItems.clear();
-            turretBullet = null;
-            currentStats.clear();
+            design = new TurretDesign();
+            cooldown = new float[0];
+            barrelRecoil = new float[0];
         }
 
-        /** 把一块零件的属性累加进当前蓝图统计。 */
-        void accumStats(PartInfo part, int x, int y){
-            for(var stat : part.stats){
-                PartStatType type = stat.key;
-                PartStat value = stat.value;
-                switch(type){
-                    case hp -> currentStats.hpinc += value.asInt();
-                    case rangeinc -> currentStats.rangeInc += value.asInt();
-                    case magazine -> magazine += value.asInt();
-                    case shots -> shotsTotal += value.asInt();
-                    case shaftSpd -> shaftSpdSum += value.asFloat();
-                    // 底座装填倍率: 多块底座取最高值 (rgbase 1.6 → 装填 ×1.6), gbase 的 1f 即不改变
-                    case reload -> baseReloadMult = Math.max(baseReloadMult, value.asFloat());
-                    case baseDmg -> bulletDamage = Math.max(bulletDamage, value.asFloat());
-                    case baseSpeed -> bulletSpeed = Math.max(bulletSpeed, value.asFloat());
-                    case reloadMultiplier -> {
-                        float v = value.asFloat();
-                        if(v > 0f) reloadMult = reloadMult <= 0f ? v : Math.min(reloadMult, v);
-                    }
-                    case spread -> {
-                        spreadSum += value.asFloat();
-                        spreadCount++;
-                    }
-                    case bulletType -> {
-                        if("grenade".equalsIgnoreCase(value.asString())) grenadeBreach = true;
-                        else normalBreach = true;
-                    }
-                    case ammoType -> {
-                        if("explosive".equalsIgnoreCase(value.asString())) explosiveAmmo = true;
-                        else normalAmmo = true;
-                    }
-                    case mod -> {
-                        String mod = value.asString();
-                        if("incendiary".equalsIgnoreCase(mod)) incendiary = true;
-                        else if("homing".equalsIgnoreCase(mod)) homing = true;
-                    }
-                    default -> {}
-                }
-            }
-            if(part.category == PartType.base) hasBasePart = true;
-            if(part.category == PartType.breach) hasBreachPart = true;
-        }
-
-        /** 蓝图变化后重算全部运行时数值。 */
+        /** 蓝图建造完成后, 把分析结果写入运行时属性。 */
         void applyStats(){
-            if(baseMaxHp <= 0f) baseMaxHp = block.health;
-            float newMax = baseMaxHp + currentStats.hpinc;
-            float diff = newMax - maxHealth;
-            maxHealth = newMax;
-            if(diff > 0f) health = Math.min(maxHealth, health + diff);
-            else if(diff < 0f) health = Math.min(health, maxHealth);
-
-            turretRange = range + currentStats.rangeInc;
-            barrels = Math.max(1, shotsTotal);
-            ammoCapacity = 15 + magazine * 4;
-            spreadStat = spreadCount > 0 ? spreadSum / spreadCount : 6f;
-            // 装填倍率取最快值换算成提速比例 (1.0 → 0, 0.8 → +25%)
-            reloadBonus = reloadMult > 0f ? Mathf.clamp(1f / reloadMult - 1f, -0.5f, 1.5f) : 0f;
-
-            ammoItems.clear();
-            if(normalAmmo || !explosiveAmmo && hasBreachPart){
-                ammoItems.add(Items.copper, Items.lead, Items.silicon, Items.metaglass);
-            }
-            if(explosiveAmmo){
-                ammoItems.add(Items.graphite, Items.titanium, Items.thorium);
-            }
-            if(ammoItems.isEmpty() && hasBreachPart) ammoItems.add(Items.copper);
-
-            turretBullet = buildBullet();
-            validTurret = hasBasePart && hasBreachPart && totalItemCountCost > 0 && totalItemCountPaid >= totalItemCountCost;
-            // 零件与网格都确定了: 同步重建绘制缓存 (只在这里做, 绘制时不再逐格扫描)
-            rebuildDrawCache();
-        }
-
-        BulletType buildBullet(){
-            float speed = Math.max(2f, bulletSpeed);
-            float damage = Math.max(1f, bulletDamage);
-            float life = (turretRange / 8f + 2f) * 60f / speed;
-            BulletType type;
-            if(grenadeBreach && !normalBreach){
-                ArtilleryBulletType art = new ArtilleryBulletType(speed, damage);
-                art.width = 8f;
-                art.height = 10f;
-                art.hitSize = 6f;
-                art.hitEffect = Fx.blastExplosion;
-                art.splashDamage = damage * 0.6f;
-                art.splashDamageRadius = 20f;
-                art.collidesTiles = true;
-                art.collidesAir = true;
-                type = art;
-            }else{
-                BasicBulletType basic = new BasicBulletType(speed, damage);
-                basic.width = 4f;
-                basic.height = 8f;
-                basic.hitSize = 4f;
-                basic.shootEffect = Fx.shootSmall;
-                basic.smokeEffect = Fx.shootSmallSmoke;
-                basic.hitEffect = Fx.hitBulletSmall;
-                basic.despawnEffect = Fx.none;
-                type = basic;
-            }
-            type.lifetime = life;
-            type.collidesTiles = true;
-            type.collidesAir = true;
-            if(incendiary) type.status = StatusEffects.burning;
-            if(homing){
-                type.homingPower = 0.05f;
-                type.homingRange = turretRange * 0.75f;
-            }
-
-            // ★ 必须手动 load(): 这颗子弹是运行时 (改蓝图/自动建造完成) 才 new 出来的,
-            //   不会经过内容加载阶段的 ContentLoader.load(), 贴图 region 会一直是 null;
-            //   一旦开火, BasicBulletType.draw 里 backRegion.found() 就会 NPE (实体组绘制崩溃)。
-            //   专用服务器 (headless) 没有图集, 跳过。
-            if(!headless) type.load();
-
-            return type;
+            resetStats();
+            design = TurretDesign.analyze(bluePrint, parts, gridW, gridH);
+            validTurret = totalItemCountPaid >= totalItemCountCost && design.valid();
+            turretRange = range + design.rangeInc;
+            float ratio = maxHealth > 0f ? health / maxHealth : 1f;
+            maxHealth = block.health + design.hpinc;
+            health = maxHealth * Mathf.clamp(ratio);
+            ammoCapacity = Math.max(10, design.barrels.size * 10);
+            cooldown = new float[design.barrels.size];
+            barrelRecoil = new float[design.barrels.size];
         }
 
         @Override
@@ -580,6 +527,28 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                 ModularConstructorUI mtd = ModularConstructorUI.applyModularConstructorUI(dialog.cont, partsRegion, 8, 6,
                     getPartsConfig(), gridW, gridH, bluePrint, getPartsCategories(), partCostAccum
                 );
+                String[] presetNames = {PartInfo.text("modular.preset.gun", "单管机炮"), PartInfo.text("modular.preset.twin", "双联重炮"),
+                    PartInfo.text("modular.preset.grenade", "燃烧榴弹"), PartInfo.text("modular.preset.chain", "追踪速射")};
+                // 一键模板
+                dialog.cont.row();
+                dialog.cont.table(t -> {
+                    t.add("[accent]" + PartInfo.text("modular.presets", "一键模板")).padRight(8f);
+                    for(int i = 0; i < presetNames.length; i++){
+                        int id = i;
+                        t.button(presetNames[i], () -> {
+                            configure(preset(id));
+                            dialog.hide();
+                        }).size(140f, 44f).pad(3f);
+                    }
+                }).colspan(3).padTop(6f);
+                // 实时设计分析 (与炮台实体共用 TurretDesign)
+                dialog.cont.row();
+                int[] tick = {0};
+                dialog.cont.label(() -> "").colspan(3).center().update(l -> {
+                    if(tick[0]++ % 10 != 0) return;
+                    IntSeq now = UnityUtils.unpackIntsFromString(mtd.getPackedSave());
+                    l.setText(report(TurretDesign.analyze(now, parts, gridW, gridH)).replace("\n", "    "));
+                }).width(900f).wrap();
                 dialog.buttons.button("@ok", () -> {
                     configure(mtd.getPackedSave());
                     dialog.hide();
@@ -597,13 +566,17 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             super.configured(builder, value);
             if(!changed) return;
             resetStats();
-            PartInfo[] config = getPartsConfig();
+            // 只有玩家改蓝图时清空弹药; 读档/蓝图复制 (builder 为空) 必须保留
+            if(builder != null){
+                items.clear();
+                bulletCredit = 0f;
+            }
             float cstMult = 1f;
             int len = bluePrint.size;
             for(int p = 0; p < len; p++){
                 int temp = bluePrint.get(p);
-                if(temp != 0 && temp <= config.length){
-                    PartInfo part = config[temp - 1];
+                if(temp > 0 && temp <= parts.size){
+                    PartInfo part = parts.get(temp - 1);
                     cstMult += partCostAccum * part.tw * part.th;
                 }
             }
@@ -612,15 +585,13 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             blueprintRemainingCost.clear();
             for(int p = 0; p < len; p++){
                 int temp = bluePrint.get(p);
-                if(temp != 0 && temp <= config.length){
-                    PartInfo part = config[temp - 1];
-                    for(ItemStack cost : part.cost){
+                if(temp > 0 && temp <= parts.size){
+                    for(ItemStack cost : parts.get(temp - 1).cost){
                         int cur = blueprintRemainingCost.get(cost.item, 0);
                         int increment = Mathf.floor(cost.amount * cstMult);
                         blueprintRemainingCost.put(cost.item, cur + increment);
                         totalItemCountCost += increment;
                     }
-                    accumStats(part, p / gridH, p % gridH);
                 }
             }
             applyStats();
@@ -657,6 +628,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         @Override
         public void read(Reads read, byte revision){
             super.read(read, revision);
+            float savedHealth = health;
             if(gms != null) gms.read(read, revision);
             short packedSize = read.s();
             IntSeq pack = new IntSeq();
@@ -677,66 +649,119 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             if(totalItemCountPaid == totalItemCountCost) applyStats();
             // 旧存档 (revision < 2) 没有朝向字节, 沿用 created() 里取到的 Building.rotation
             if(revision >= 2) baseDir = read.b() & 3;
+            // 蓝图应用过程会按基础血量裁剪, 这里还原存档值
+            health = Math.min(savedHealth, maxHealth);
+        }
+
+        boolean usesExplosive(){
+            return design.barrels.contains(b -> !b.blocked && b.kind == TurretDesign.GRENADE);
+        }
+
+        boolean usesNormal(){
+            return design.barrels.contains(b -> !b.blocked && b.kind != TurretDesign.GRENADE);
+        }
+
+        boolean wantsAmmo(Item item){
+            return (usesNormal() && Structs.contains(normalItems, item)) || (usesExplosive() && Structs.contains(explosiveItems, item));
+        }
+
+        /** 当前库存中优先级最高的弹药序号, 没有返回 -1 */
+        int ammoIndex(boolean explosive){
+            Item[] list = explosive ? explosiveItems : normalItems;
+            for(int i = 0; i < list.length; i++){
+                if(items.get(list[i]) > 0) return i;
+            }
+            return -1;
         }
 
         @Override
         public boolean hasAmmo(){
             if(!validTurret) return false;
-            for(Item item : ammoItems){
-                if(items.get(item) > 0) return true;
+            for(TurretDesign.Barrel b : design.barrels){
+                if(!b.blocked && ammoIndex(b.kind == TurretDesign.GRENADE) >= 0) return true;
             }
             return false;
         }
 
         @Override
         public BulletType useAmmo(){
-            if(turretBullet == null) return null;
-            for(Item item : ammoItems){
-                if(items.get(item) > 0){
-                    items.remove(item, 1);
-                    return turretBullet;
-                }
-            }
-            // 没有实弹库存时不能凭空发射
-            return null;
+            return peekAmmo();
         }
 
         @Override
         public BulletType peekAmmo(){
-            // 供 updateReload / ammoReloadMultiplier 调用, 任何时刻都不能为 null
-            return turretBullet != null ? turretBullet : dummyBullet;
+            // 供 updateReload / 瞄准提前量调用, 任何时刻都不能为 null
+            for(TurretDesign.Barrel b : design.barrels){
+                if(b.blocked) continue;
+                boolean ex = b.kind == TurretDesign.GRENADE;
+                int a = ammoIndex(ex);
+                if(a >= 0) return bullets[b.kind][a][0];
+            }
+            return dummyBullet;
         }
 
         @Override
         public float getAmmoFraction(){
             if(!validTurret || ammoCapacity <= 0) return 0f;
-            int total = 0;
-            for(Item item : ammoItems) total += items.get(item);
-            return Mathf.clamp(total / (float)ammoCapacity);
+            return Mathf.clamp(items.total() / (float)ammoCapacity);
+        }
+
+        /** 弹药消耗: 每个物品提供 {@link #shotsPerItem} 发; 余量按弹药种类共用 */
+        int consumeShot(boolean explosive){
+            if(bulletCredit > 0f && creditExplosive == explosive){
+                bulletCredit--;
+                return creditIndex;
+            }
+            int a = ammoIndex(explosive);
+            if(a < 0) return -1;
+            items.remove(explosive ? explosiveItems[a] : normalItems[a], 1);
+            bulletCredit = shotsPerItem - 1;
+            creditExplosive = explosive;
+            creditIndex = a;
+            return a;
         }
 
         @Override
         protected void updateShooting(){
-            if(!validTurret || !hasAmmo()) return;
-            super.updateShooting();
+            if(!validTurret) return;
+            float speed = baseReloadSpeed() * edelta();
+            for(int i = 0; i < design.barrels.size; i++){
+                TurretDesign.Barrel b = design.barrels.get(i);
+                if(b.blocked) continue;
+                if(cooldown[i] < b.interval){
+                    cooldown[i] += speed;
+                    continue;
+                }
+                int a = consumeShot(b.kind == TurretDesign.GRENADE);
+                if(a < 0) continue;
+                cooldown[i] -= b.interval;
+                fire(i, b, bullets[b.kind][a][(b.incendiary ? 1 : 0) | (b.homing ? 2 : 0)]);
+            }
         }
 
-        @Override
-        protected void shoot(BulletType ammo){
-            // 自行覆写 shoot 时必须手动消耗弹药, 否则弹药无限
-            BulletType type = useAmmo();
-            if(type == null) return;
-            int count = Math.max(1, barrels);
-            for(int i = 0; i < count; i++){
-                float angleOffset = (i - (count - 1) * 0.5f) * spreadStat + Mathf.range(inaccuracy);
-                bullet(type, 0f, 0f, angleOffset, null);
+        void fire(int i, TurretDesign.Barrel b, BulletType type){
+            float rot = rotation - 90f, cell = cellSize();
+            float lx = (b.x + b.w * 0.5f - gridW * 0.5f) * cell;
+            float ly = (b.y + b.h - gridH * 0.5f) * cell + barrelLength(b.kind);
+            Tmp.v1.set(lx, ly).rotate(rot).add(x, y);
+            float mx = Tmp.v1.x, my = Tmp.v1.y;
+            float dist = Mathf.clamp(Mathf.dst(mx, my, targetPos.x, targetPos.y), 20f, range());
+            float life = (b.kind == TurretDesign.GRENADE ? dist : range() + 8f) / (type.speed * type.lifetime);
+            int shots = TurretDesign.shotsOf(b.kind);
+            for(int s = 0; s < shots; s++){
+                float spread = (s - (shots - 1) * 0.5f) * 5f + Mathf.range(inaccuracy * design.accuracy);
+                type.create(this, team, mx, my, rotation + spread, 1f, life);
             }
-            shootSound.at(x, y, Mathf.random(0.9f, 1.1f));
+            (b.kind == TurretDesign.CANNON ? Fx.shootBig : Fx.shootSmall).at(mx, my, rotation);
+            barrelRecoil[i] = 1f;
+            curRecoil = 1f;
+            heat = 1f;
+            (b.kind == TurretDesign.GRENADE ? Sounds.shootArtillerySmall : shootSound).at(x, y, Mathf.random(0.9f, 1.1f), 0.7f);
         }
 
         @Override
         protected float baseReloadSpeed(){
-            return validTurret ? super.baseReloadSpeed() * baseReloadMult * (1f + reloadBonus) * (1f + torqueBoost() * torqueReloadBonus) : 0f;
+            return validTurret ? super.baseReloadSpeed() * design.rateMultiplier() * (1f + torqueBoost() * torqueReloadBonus) : 0f;
         }
 
         /** 当前扭矩网络转速 (r/s); 没接网络或网络空转时为 0。 */
@@ -753,7 +778,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
          * 只放炮闩不接底座时也有一个可参照的额定值。</p>
          */
         float ratedSpeed(){
-            return shaftSpdSum > 0f ? shaftSpdSum / Math.max(0.01f, shaftSpdToRps) : 2f;
+            return design.shaftSpd > 0f ? design.shaftSpd / Math.max(0.01f, shaftSpdToRps) : 2f;
         }
 
         /**
@@ -783,7 +808,11 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             float prog = getPaidRatio();
             aniProg = Mathf.lerpDelta(aniProg, prog, 0.02f);
             aniTime += Time.delta;
+            for(int i = 0; i < barrelRecoil.length; i++) barrelRecoil[i] = Mathf.approachDelta(barrelRecoil[i], 0f, 0.09f);
+            float turn = rotateSpeed;
+            rotateSpeed = turn * design.loadPenalty;
             super.updateTile();
+            rotateSpeed = turn;
             // ★ TurretBuild.updateTile() 会把 Building.rotation 同步成瞄准角 (每 90° 跳一次),
             //   而底座贴图与扭矩端口面都靠它定位 —— 不还原就会出现"底座跟着瞄准转"和
             //   "端口面每转 90° 换一边, 接了转速也没用"。瞄准本身只由 float rotation 表达。
@@ -823,161 +852,181 @@ public class ModularTurret extends Turret implements GraphBlockBase{
 
         @Override
         public void draw(){
-            // 底座: 只按"放置朝向"取变体 (baseDir), 与瞄准角无关, 永远不会跟着瞄准旋转
             TextureRegion base = baseRegions[baseDir & 3];
             Draw.rect(base != null && base.found() ? base : region, x, y);
             drawTeamTop();
 
-            // 回转环 (固定, 不随瞄准转动), 让底座与旋转体有层次
             Draw.color(Color.black, 0.35f);
-            Lines.stroke(1.4f);
-            Lines.circle(x, y, size * tilesize * 0.23f);
-            Draw.color(Pal.accent, 0.25f);
+            Fill.circle(x, y, size * tilesize * 0.3f);
+            Draw.color(Pal.accent, 0.3f);
             Lines.stroke(1f);
-            Lines.circle(x, y, size * tilesize * 0.23f + 1.4f);
+            Lines.circle(x, y, size * tilesize * 0.3f + 1f);
             drawTorquePort();
             Draw.color();
 
             Draw.z(Layer.turret);
+            float reveal = validTurret ? 1f : 0.4f + 0.45f * aniProg;
 
-            // 建造中与建成后是同一套图形, 只差清晰度: 建造中半透明, 建成全不透明
-            float reveal = validTurret ? 1f : 0.45f + 0.45f * aniProg;
-            float rot = rotation - 90f;
-
-            if(bluePrint.isEmpty()){
-                // 还没配蓝图: 只在中心显示占位本体
-                if(rootRegion.found()){
-                    Draw.alpha(reveal);
-                    Draw.rect(rootRegion, x, y, rot);
-                    Draw.alpha(1f);
-                }
+            if(bluePrint.isEmpty() || design.placed.isEmpty()){
+                if(rootRegion.found()) Draw.rect(rootRegion, x, y, rotation - 90f);
                 return;
             }
-
-            drawAssembly(rot, reveal);
-            drawMuzzle(reveal);
-            Draw.alpha(1f);
+            drawAssembly(reveal);
+            Draw.reset();
         }
 
-        /**
-         * 组装体每格边长。
-         *
-         * <p>网格按方块边长的 {@link ModularTurret#assemblyScale} 倍铺开: 小炮台 6x6 每格约 5.6 世界单位,
-         * 中型 8x8 每格约 6.3, 与零件贴图自身尺寸 (约 6.5) 接近, 零件的轮廓/接缝才不会被压成色块。</p>
-         */
         protected float cellSize(){
             return size * tilesize * assemblyScale / Math.max(gridW, gridH);
         }
 
-        /**
-         * 重建零件绘制缓存 (只在改蓝图/读档时调用)。
-         *
-         * <p>按分类顺序把已放置零件排成一维表, 并记录每层的区间与炮口位置;
-         * 绘制时直接顺序读这张表, 不再每帧遍历 gridW×gridH 网格 ——
-         * 旧实现每帧要扫 2×分类数 遍网格, 零件越多越浪费。</p>
-         */
-        void rebuildDrawCache(){
-            int cap = Math.max(1, gridW * gridH) * 6;
-            if(drawCache.length < cap) drawCache = new float[cap];
-            drawCacheSize = 0;
-            muzzleLocalY = Float.NEGATIVE_INFINITY;
+        float barrelLength(int kind){
             float cell = cellSize();
-            for(int cat = 0; cat < categories.length; cat++){
-                layerBegin[cat] = drawCacheSize;
-                for(int gy = 0; gy < gridH; gy++){
-                    for(int gx = 0; gx < gridW; gx++){
-                        int idx = gx * gridH + gy;
-                        if(idx < 0 || idx >= bluePrint.size) continue;
-                        int value = bluePrint.get(idx);
-                        if(value <= 0 || value > parts.size) continue;
-                        PartInfo p = parts.get(value - 1);
-                        if(p.category != categories[cat]) continue;
-                        // 网格坐标 → 方块本地坐标 (网格中心与方块中心重合, 本地 +y 即炮口方向)
-                        float lx = (gx + p.tw * 0.5f - gridW * 0.5f) * cell;
-                        float ly = (gy + p.th * 0.5f - gridH * 0.5f) * cell;
-                        int b = drawCacheSize * 6;
-                        drawCache[b] = cat;
-                        drawCache[b + 1] = lx;
-                        drawCache[b + 2] = ly;
-                        drawCache[b + 3] = p.tw * cell;
-                        drawCache[b + 4] = p.th * cell;
-                        drawCache[b + 5] = value - 1;
-                        drawCacheSize++;
-                        if(cat == 1) muzzleLocalY = Math.max(muzzleLocalY, ly + p.th * cell * 0.5f);
-                    }
+            return cell * (kind == TurretDesign.CANNON ? 1.9f : kind == TurretDesign.GRENADE ? 0.8f : 1.25f);
+        }
+
+        /** 蓝图本地坐标 (单位: 格, 原点=网格中心, +y=炮口) 转世界坐标, h 为离地高度 */
+        private float wx, wy;
+
+        private void project(float gx, float gy, float h, float cos, float sin){
+            float cell = cellSize();
+            float lx = (gx - gridW * 0.5f) * cell, ly = (gy - gridH * 0.5f) * cell;
+            wx = x + lx * cos - ly * sin + (x - Core.camera.position.x) * h * 0.0016f;
+            wy = y + lx * sin + ly * cos + h * tilt + (y - Core.camera.position.y) * h * 0.0016f;
+        }
+
+        /** 拉伸体: 先画朝向观察者的侧壁 (按固定光源着色), 再画顶面 */
+        private void prism(float x1, float y1, float x2, float y2, float h0, float h1, Color color, float alpha, float cos, float sin){
+            float[] cx = {x1, x2, x2, x1}, cy = {y1, y1, y2, y2};
+            // 四条边的本地外法线: 下, 右, 上, 左
+            float[] nx = {0, 1, 0, -1}, ny = {-1, 0, 1, 0};
+            for(int e = 0; e < 4; e++){
+                float rnx = nx[e] * cos - ny[e] * sin, rny = nx[e] * sin + ny[e] * cos;
+                if(rny >= -0.01f) continue; // 背对观察者
+                int a = e, b = (e + 1) % 4;
+                project(cx[a], cy[a], h0, cos, sin);
+                float ax0 = wx, ay0 = wy;
+                project(cx[b], cy[b], h0, cos, sin);
+                float bx0 = wx, by0 = wy;
+                project(cx[b], cy[b], h1, cos, sin);
+                float bx1 = wx, by1 = wy;
+                project(cx[a], cy[a], h1, cos, sin);
+                float light = 0.34f + 0.3f * Mathf.clamp(-rnx * 0.7f - rny * 0.3f);
+                Draw.color(color.r * light, color.g * light, color.b * light, alpha);
+                Fill.quad(ax0, ay0, bx0, by0, bx1, by1, wx, wy);
+            }
+            float[] px = new float[4], py = new float[4];
+            for(int i = 0; i < 4; i++){
+                project(cx[i], cy[i], h1, cos, sin);
+                px[i] = wx;
+                py[i] = wy;
+            }
+            Draw.color(color.r, color.g, color.b, alpha);
+            Fill.quad(px[0], py[0], px[1], py[1], px[2], py[2], px[3], py[3]);
+        }
+
+        private static Color accentOf(String icon){
+            return switch(icon){
+                case "gbreach" -> Pal.lightOrange;
+                case "grbreach" -> Pal.remove;
+                case "cbreach" -> Pal.lancerLaser;
+                case "clbreach" -> Pal.heal;
+                case "apacker" -> Pal.accent;
+                case "firemod" -> Pal.lightFlame;
+                case "homingmod" -> Pal.sapBullet;
+                case "rad" -> Color.sky;
+                case "rfinder" -> Color.white;
+                default -> null;
+            };
+        }
+
+        private static float heightOf(PartInfo p){
+            if(p.category == PartType.base) return 2f;
+            if(p.category == PartType.breach) return 4.6f;
+            return p.icon.equals("rfinder") ? 5.4f : p.icon.equals("rad") ? 2.8f : 3.6f;
+        }
+
+        /** 组装体渲染: 阴影 → 连续的车体底板 → 按远近排序的零件拉伸体与炮管 */
+        protected void drawAssembly(float reveal){
+            float rot = rotation - 90f, cos = Mathf.cosDeg(rot), sin = Mathf.sinDeg(rot), cell = cellSize();
+            Color hull = Tmp.c1.set(0.33f, 0.34f, 0.37f, 1f);
+
+            for(TurretDesign.Placed p : design.placed){
+                project(p.x + p.part.tw * 0.5f, p.y + p.part.th * 0.5f, 0f, cos, sin);
+                Draw.color(0f, 0f, 0f, 0.28f * reveal);
+                Fill.rect(wx + 2f, wy - 2f, p.part.tw * cell * 1.1f, p.part.th * cell * 1.1f, rot);
+            }
+            for(TurretDesign.Placed p : design.placed){
+                prism(p.x - 0.16f, p.y - 0.16f, p.x + p.part.tw + 0.16f, p.y + p.part.th + 0.16f, 0f, 1.4f, Color.black, 0.75f * reveal, cos, sin);
+            }
+            for(TurretDesign.Placed p : design.placed){
+                prism(p.x - 0.04f, p.y - 0.04f, p.x + p.part.tw + 0.04f, p.y + p.part.th + 0.04f, 0.6f, 1.6f, hull, reveal, cos, sin);
+            }
+
+            // 画家算法: 屏幕上越靠上 (越远) 的越先画
+            float cy0 = gridH * 0.5f, cx0 = gridW * 0.5f;
+            sortBuffer.clear();
+            sortBuffer.addAll(design.placed);
+            sortBuffer.sort(p -> -((p.x + p.part.tw * 0.5f - cx0) * sin + (p.y + p.part.th * 0.5f - cy0) * cos));
+
+            for(TurretDesign.Placed p : sortBuffer){
+                float h = heightOf(p.part);
+                float alpha = p.connected ? reveal : 0.35f;
+                Color body = !p.connected ? Pal.remove : p.part.category == PartType.breach ? Tmp.c2.set(0.52f, 0.53f, 0.58f, 1f)
+                    : p.part.category == PartType.base ? Tmp.c2.set(0.43f, 0.41f, 0.40f, 1f) : Tmp.c2.set(0.47f, 0.49f, 0.53f, 1f);
+                prism(p.x + 0.08f, p.y + 0.08f, p.x + p.part.tw - 0.08f, p.y + p.part.th - 0.08f, 1.6f, h, body, alpha, cos, sin);
+
+                // 功能色带: 一眼区分机炮/榴弹/重炮/链炮与各类辅助件
+                Color accent = accentOf(p.part.icon);
+                if(accent != null){
+                    prism(p.x + 0.16f, p.y + 0.12f, p.x + p.part.tw - 0.16f, p.y + 0.36f, h, h + 0.35f, accent, alpha, cos, sin);
                 }
-                layerEnd[cat] = drawCacheSize;
+
+                TextureRegion tex = p.part.texRegion;
+                if(tex != null && tex.found()){
+                    project(p.x + p.part.tw * 0.5f, p.y + p.part.th * 0.5f, h, cos, sin);
+                    Draw.color(Color.white, alpha);
+                    Draw.rect(tex, wx, wy, p.part.tw * cell * 0.86f, p.part.th * cell * 0.86f, rot);
+                }
+                for(int i = 0; i < design.barrels.size; i++){
+                    TurretDesign.Barrel b = design.barrels.get(i);
+                    if(b.x == p.x && b.y == p.y) drawBarrel(i, b, h - 1.1f, reveal, cos, sin);
+                }
             }
         }
 
-        /**
-         * 逐层绘制组装体 (与模块化坦克同一套思路: 投影 → 描边 → 本体 → 热光)。
-         *
-         * <p>层序即零件分类序 (底座 → 炮闩 → 弹药 → 改造 → 辅助), 每层画完整套 pass 再画上一层,
-         * 上层的投影/描边才会压在下面的零件上, 堆叠关系一眼可见。
-         * 本体不再按层染色 (旧实现的 0.74~1.02 灰度让所有零件变成一坨灰块),
-         * 体积感全部交给投影与描边, 颜色保持零件贴图原样。</p>
-         */
-        protected void drawAssembly(float rot, float reveal){
-            float cos = Mathf.cosDeg(rotation), sin = Mathf.sinDeg(rotation);
-            for(int cat = 0; cat < categories.length; cat++){
-                int begin = layerBegin[cat], end = layerEnd[cat];
-                if(begin >= end) continue;
-                // 底座层不后坐, 其余层随后坐力后退
-                float forward = cat == 0 ? 0f : -curRecoil * 2.5f;
-                float fx = cos * forward, fy = sin * forward;
-                for(int pass = 0; pass < 4; pass++){
-                    // 热光只作用于炮闩层
-                    if(pass == 3 && cat != 1) continue;
-                    float glow = pass == 3 ? Mathf.clamp(heat * 0.45f) * reveal : 0f;
-                    if(pass == 3 && glow <= 0.01f) continue;
-                    for(int i = begin; i < end; i++) drawPart(i, rot, fx, fy, reveal, pass, glow);
+        private void drawBarrel(int i, TurretDesign.Barrel b, float h, float reveal, float cos, float sin){
+            if(b.blocked) return;
+            float cell = cellSize();
+            float rec = barrelRecoil[i] * 0.32f;
+            float len = barrelLength(b.kind) / cell;
+            float front = b.y + b.h - 0.12f;
+            int tubes = b.kind == TurretDesign.CHAIN ? 2 : 1;
+            float radius = b.kind == TurretDesign.CANNON ? 0.23f : b.kind == TurretDesign.GRENADE ? 0.34f : b.kind == TurretDesign.CHAIN ? 0.11f : 0.17f;
+            for(int t = 0; t < tubes; t++){
+                float cx = b.x + b.w * 0.5f + (tubes == 2 ? (t == 0 ? -0.2f : 0.2f) : 0f);
+                float y0 = front - rec, y1 = front + len - rec;
+                prism(cx - radius, y0, cx + radius, y1, h - 1.4f, h, Tmp.c3.set(0.38f, 0.40f, 0.45f, 1f), reveal, cos, sin);
+                // 圆管高光
+                prism(cx - radius * 0.35f, y0, cx + radius * 0.35f, y1 - 0.06f, h, h + 0.35f, Tmp.c3.set(0.66f, 0.69f, 0.74f, 1f), reveal, cos, sin);
+                // 炮口制退器
+                prism(cx - radius * 1.3f, y1 - 0.22f, cx + radius * 1.3f, y1, h - 1.5f, h + 0.5f, Tmp.c3.set(0.26f, 0.27f, 0.31f, 1f), reveal, cos, sin);
+                if(barrelRecoil[i] > 0.4f){
+                    project(cx, y1 + 0.25f, h, cos, sin);
+                    Draw.color(b.incendiary ? Pal.lightFlame : Pal.lighterOrange, barrelRecoil[i]);
+                    Fill.circle(wx, wy, cell * radius * 1.7f * barrelRecoil[i]);
+                    Drawf.light(wx, wy, 24f * barrelRecoil[i], heatColor, 0.6f);
                 }
             }
-            Draw.color();
-            Draw.alpha(1f);
-        }
-
-        /** 画缓存里的一条零件; pass: 0 投影 / 1 描边 / 2 本体 / 3 热光。 */
-        protected void drawPart(int entry, float rot, float fx, float fy, float reveal, int pass, float glow){
-            int b = entry * 6;
-            PartInfo p = parts.get((int)drawCache[b + 5]);
-            TextureRegion tex = p.texRegion;
-            if(tex == null || !tex.found()) return;
-            Tmp.v1.set(drawCache[b + 1], drawCache[b + 2]).rotate(rot).add(x + fx, y + fy);
-            float w = drawCache[b + 3], h = drawCache[b + 4];
-            switch(pass){
-                // 投影: 统一光向右下, 上层压在下层零件上
-                case 0 -> {
-                    Draw.color(0f, 0f, 0f, 0.3f * reveal);
-                    Draw.rect(tex, Tmp.v1.x + 1.4f, Tmp.v1.y - 1.4f, w, h, rot);
-                }
-                // 描边: 有剪影贴图就垫一圈黑 (比本体略大), 否则放大本体当描边
-                case 1 -> {
-                    TextureRegion out = p.outline;
-                    Draw.color(0f, 0f, 0f, 0.55f * reveal);
-                    if(out != null && out.found()) Draw.rect(out, Tmp.v1.x, Tmp.v1.y, w + 1.6f, h + 1.6f, rot);
-                    else Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w + 1.4f, h + 1.4f, rot);
-                }
-                // 本体: 原色, 不按层提亮
-                case 2 -> {
-                    Draw.color(Color.white);
-                    Draw.alpha(reveal);
-                    Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w, h, rot);
-                }
-                // 热光: 炮闩过热时的泛光
-                default -> {
-                    Draw.color(heatColor, glow);
-                    Draw.rect(tex, Tmp.v1.x, Tmp.v1.y, w, h, rot);
-                }
+            if(heat > 0.01f){
+                project(b.x + b.w * 0.5f, front, h + 0.5f, cos, sin);
+                Draw.blend(Blending.additive);
+                Draw.color(heatColor, heat * 0.5f * reveal);
+                Fill.circle(wx, wy, cell * 0.28f);
+                Draw.blend();
             }
         }
 
-        /**
-         * 扭矩端口标记: 贴在需要接转速的那一面。
-         *
-         * <p>没转速时暗色空心, 接上后亮起 —— 玩家不用点开面板也能看出"接线到底通没通"。</p>
-         */
+        /** 扭矩端口标记: 贴在需要接转速的那一面, 通电时点亮 */
         protected void drawTorquePort(){
             int dir = (portSide + baseDir) & 3;
             float dx = Geometry.d4x(dir), dy = Geometry.d4y(dir);
@@ -990,23 +1039,64 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             Fill.square(px, py, 1.1f, 45f);
             Draw.color();
         }
+    }
 
-        /** 炮口火光: 位置由炮闩层最前端的零件决定 (重建缓存时已算好), 不再假设固定在方块正前方。 */
-        protected void drawMuzzle(float reveal){
-            if(curRecoil <= 0.08f || muzzleLocalY == Float.NEGATIVE_INFINITY) return;
-            float d = muzzleLocalY + cellSize() * 0.35f;
-            float mx = x + Mathf.cosDeg(rotation) * d;
-            float my = y + Mathf.sinDeg(rotation) * d;
-            float f = Mathf.clamp(curRecoil * 2f);
-            Draw.color(heatColor);
-            Draw.alpha(f * 0.8f * reveal);
-            Fill.circle(mx, my, 2f + 4.5f * f);
-            Draw.color(Color.white);
-            Draw.alpha(f * 0.9f * reveal);
-            Fill.circle(mx, my, 1.2f + 2f * f);
-            Draw.color();
-            Draw.alpha(1f);
-            Drawf.light(mx, my, 26f * f, heatColor, 0.6f);
+    /** 绘制排序缓冲 (仅渲染线程使用) */
+    static final Seq<TurretDesign.Placed> sortBuffer = new Seq<>();
+
+    // ===== 编辑器辅助: 预设与实时分析 =====
+
+    /** 生成预设蓝图; 返回配置字符串 */
+    public String preset(int which){
+        IntSeq bp = new IntSeq();
+        bp.setSize(gridW * gridH);
+        int cx = gridW / 2, cy = gridH / 2;
+        put(bp, "gbase", cx, cy);
+        switch(which){
+            case 0 -> { // 单管机炮
+                put(bp, "gbreach", cx, cy + 1);
+                put(bp, "apacker", cx - 1, cy + 1);
+            }
+            case 1 -> { // 双联重炮
+                put(bp, "rgbase", cx - 1, cy - 1);
+                put(bp, "cbreach", cx - 1, cy);
+                put(bp, "cbreach", cx + 1, cy);
+                put(bp, "rad", cx, cy + 1);
+            }
+            case 2 -> { // 燃烧榴弹
+                put(bp, "grbreach", cx, cy + 1);
+                put(bp, "firemod", cx - 1, cy + 1);
+                put(bp, "rfinder", cx + 1, cy);
+            }
+            default -> { // 追踪速射
+                put(bp, "rgbase", cx - 1, cy - 1);
+                put(bp, "clbreach", cx - 1, cy);
+                put(bp, "clbreach", cx + 1, cy);
+                put(bp, "homingmod", cx, cy + 1);
+            }
         }
+        IntPacker packer = IntPacker.packArray(bp);
+        return packer.toStringPack();
+    }
+
+    private void put(IntSeq bp, String icon, int gx, int gy){
+        int id = parts.indexOf(p -> p.icon.equals(icon));
+        if(id >= 0 && gx >= 0 && gy >= 0 && gx < gridW && gy < gridH) bp.set(gx * gridH + gy, id + 1);
+    }
+
+    static String report(TurretDesign d){
+        StringBuilder s = new StringBuilder();
+        s.append("[accent]").append(PartInfo.text("modular.report", "设计分析")).append("[]\n");
+        s.append(PartInfo.text("modular.barrels", "炮管")).append(": ").append(d.barrels.size - d.blockedCount).append('\n');
+        s.append("DPS: ").append(Mathf.round(d.dps())).append('\n');
+        s.append(PartInfo.text("modular.range", "射程加成")).append(": +").append(d.rangeInc / 8).append('\n');
+        s.append(PartInfo.text("modular.load", "载重")).append(": ").append(d.weight > d.capacity ? "[scarlet]" : "[lime]")
+            .append((int)d.weight).append('/').append((int)d.capacity).append("[]\n");
+        s.append(PartInfo.text("modular.rate", "射速倍率")).append(": x").append(Strings.fixed(d.rateMultiplier(), 2));
+        if(!d.hasRoot || d.barrels.isEmpty()) s.append("\n[scarlet]").append(PartInfo.text("modular.warn.nobreach", "需要至少一个炮闩")).append("[]");
+        if(d.blockedCount > 0) s.append("\n[scarlet]").append(PartInfo.text("modular.warn.blocked", "炮口被遮挡")).append(": ").append(d.blockedCount).append("[]");
+        if(d.disconnected > 0) s.append("\n[scarlet]").append(PartInfo.text("modular.warn.disconnected", "未连接零件")).append(": ").append(d.disconnected).append("[]");
+        if(d.loadPenalty < 1f) s.append("\n[orange]").append(PartInfo.text("modular.warn.overload", "超载: 加装底座")).append("[]");
+        return s.toString();
     }
 }

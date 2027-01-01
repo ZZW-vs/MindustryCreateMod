@@ -42,6 +42,8 @@ import static mindustry.Vars.*;
  * 右侧统计总造价, 结果通过 {@link #getPackedSave()} 打包成字符串保存到方块配置。</p>
  */
 public class ModularConstructorUI extends Element{
+    /** 编辑网格单格像素 */
+    static final int CELL = 46;
     static final Color[] colorPorts = new Color[100];
     static ImageButton prevChecked;
     static PartType currentCat;
@@ -181,7 +183,7 @@ public class ModularConstructorUI extends Element{
         Table totals = new Table();
         Runnable rebuildTotals = () -> costCons.get(totals);
         table.add(leftSide).minWidth(150f).align(Align.top);
-        table.add(modElement).size(750f, 400f);
+        table.add(modElement).size(520f, 408f);
         table.add(totals).minWidth(100f).maxHeight(400f).align(Align.top);
         modElement.onTileAction = () -> {
             rebuildParts.run();
@@ -244,22 +246,45 @@ public class ModularConstructorUI extends Element{
     public void draw(){
         float amx = x + width * 0.5f;
         float amy = y + height * 0.5f;
-        int gw = gridW * 32;
-        int gh = gridH * 32;
+        int gw = gridW * CELL;
+        int gh = gridH * CELL;
         float gamx = amx - gw * 0.5f;
         float gamy = amy - gh * 0.5f;
         Draw.color(UnityPal.bgCol);
         Fill.rect(amx, amy, width, height);
         Draw.color(UnityPal.blueprintCol);
         Fill.rect(amx, amy, gw, gh);
+        // 网格线
+        Lines.stroke(1f, Color.white);
+        Draw.alpha(0.22f);
+        for(int i = 0; i <= gridW; i++) Lines.line(gamx + i * CELL, gamy, gamx + i * CELL, gamy + gh);
+        for(int j = 0; j <= gridH; j++) Lines.line(gamx, gamy + j * CELL, gamx + gw, gamy + j * CELL);
+        Draw.color();
+        boolean turret = partList.contains(p -> p.part.icon != null);
+        if(turret){
+            // 炮口朝向 + 每根炮管的炮道 (绿=畅通, 红=被遮挡)
+            for(var p : partList){
+                if(p.part.icon == null || !p.part.icon.endsWith("breach")) continue;
+                int top = p.y + p.part.th;
+                boolean blocked = false;
+                for(int i = p.x; i < p.x + p.part.tw; i++){
+                    for(int j = top; j < gridH; j++) blocked |= getPartAt(i, j) != null;
+                }
+                Draw.color(blocked ? Color.scarlet : Color.lime, 0.28f);
+                Fill.crect(gamx + p.x * CELL + 3f, gamy + top * CELL, p.part.tw * CELL - 6f, (gridH - top) * CELL);
+            }
+            Draw.color(Color.white);
+            for(int i = -1; i <= 1; i++) Fill.tri(amx + i * 30f - 9f, gamy + gh + 3f, amx + i * 30f + 9f, gamy + gh + 3f, amx + i * 30f, gamy + gh + 15f);
+        }
         Draw.color();
         for(var p : partList){
             if(!p.valid){
                 Draw.color(p.flash % 10 < 5 ? Color.pink : Color.white);
                 p.flash++;
             }else Draw.color();
-            Draw.rect(p.part.texRegion, p.x * 32f + gamx + p.part.tw * 16f, p.y * 32f + gamy + p.part.th * 16f, p.part.tw * 32f, p.part.th * 32f);
-            drawOpenConnectionPorts(p.part, p.x, p.y, gamx, gamy);
+            Draw.rect(p.part.texRegion, p.x * CELL + gamx + p.part.tw * CELL / 2f, p.y * CELL + gamy + p.part.th * CELL / 2f, p.part.tw * CELL, p.part.th * CELL);
+            // 炮台零件四向通用, 常驻端口菱形只会糊住画面, 仅其它模块化方块显示
+            if(p.part.icon == null) drawOpenConnectionPorts(p.part, p.x, p.y, gamx, gamy);
         }
         Draw.color(Color.black);
         Fill.rect(x + 20f, y + 20f, 40f, 40f);
@@ -268,7 +293,7 @@ public class ModularConstructorUI extends Element{
             Draw.rect(partsSelect.texRegion, x + 20f, y + 20f, 32f, 32f);
             if(hover != null){
                 Draw.color(canPlace(partsSelect, hover.x, hover.y) ? Color.white : Color.red, 0.3f);
-                Draw.rect(partsSelect.texRegion, hover.x * 32f + gamx + partsSelect.tw * 16f, hover.y * 32f + gamy + partsSelect.th * 16f, partsSelect.tw * 32f, partsSelect.th * 32f);
+                Draw.rect(partsSelect.texRegion, hover.x * CELL + gamx + partsSelect.tw * CELL / 2f, hover.y * CELL + gamy + partsSelect.th * CELL / 2f, partsSelect.tw * CELL, partsSelect.th * CELL);
                 drawOpenConnectionPorts(partsSelect, hover.x, hover.y, gamx, gamy);
             }
         }
@@ -279,8 +304,8 @@ public class ModularConstructorUI extends Element{
             int opcx = x + conout.x + conout.dir.x;
             int opcy = y + conout.y + conout.dir.y;
             if(getPartAt(opcx, opcy) == null){
-                float brcx = (opcx - conout.dir.x * 0.5f + 0.5f) * 32f + offx;
-                float brcy = (opcy - conout.dir.y * 0.5f + 0.5f) * 32f + offy;
+                float brcx = (opcx - conout.dir.x * 0.5f + 0.5f) * CELL + offx;
+                float brcy = (opcy - conout.dir.y * 0.5f + 0.5f) * CELL + offy;
                 Draw.color(Color.black);
                 Fill.square(brcx, brcy, 6f, 45f);
                 Draw.color(colorPorts[conout.id - 1]);
@@ -292,8 +317,8 @@ public class ModularConstructorUI extends Element{
             int opcx = x + conout.x + conout.dir.x;
             int opcy = y + conout.y + conout.dir.y;
             if(getPartAt(opcx, opcy) == null){
-                float brcx = (opcx - conout.dir.x * 0.5f + 0.5f) * 32f + offx;
-                float brcy = (opcy - conout.dir.y * 0.5f + 0.5f) * 32f + offy;
+                float brcx = (opcx - conout.dir.x * 0.5f + 0.5f) * CELL + offx;
+                float brcy = (opcy - conout.dir.y * 0.5f + 0.5f) * CELL + offy;
                 Draw.color(Color.black);
                 Fill.square(brcx, brcy, 6f, 45f);
                 Draw.color(colorPorts[conout.id - 1]);
@@ -493,11 +518,11 @@ public class ModularConstructorUI extends Element{
     }
 
     Point2 uiToGridPos(float x, float y){
-        int gw = gridW * 32;
-        int gh = gridH * 32;
+        int gw = gridW * CELL;
+        int gh = gridH * CELL;
         float gamx = (width - gw) * 0.5f;
         float gamy = (height - gh) * 0.5f;
-        return new Point2(Mathf.floor((x - gamx) / 32f), Mathf.floor((y - gamy) / 32f));
+        return new Point2(Mathf.floor((x - gamx) / (float)CELL), Mathf.floor((y - gamy) / (float)CELL));
     }
 
     /** 把当前蓝图打包为字符串 (存进方块配置)。 */

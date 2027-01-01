@@ -89,7 +89,7 @@ public class TentacleAbility extends Ability {
     @Override
     public void init(UnitType type) {
         super.init(type);
-        if (regionName != null) {
+        if (regionName != null && !mindustry.Vars.headless) {
             region = Core.atlas.find(regionName);
             tipRegion = Core.atlas.find(regionName + "-tip", region);
         }

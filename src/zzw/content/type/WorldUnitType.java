@@ -101,7 +101,8 @@ public class WorldUnitType extends UnityUnitType {
      * (PU132 原版用 arc 的 SortedSpriteBatch, v155.4 arc 无此类,
      * 普通 SpriteBatch 开 sort 模式即等价的顶点 z 排序)</p>
      */
-    public static final Batch altBatch = new SpriteBatch();
+    // 无头服务器没有图形库, 静态初始化里 new SpriteBatch() 会直接让整个模组加载崩溃
+    public static final Batch altBatch = mindustry.Vars.headless ? null : new SpriteBatch();
 
     /**
      * 子世界渲染时保存主投影用的专用矩阵。

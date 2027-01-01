@@ -445,6 +445,8 @@ public class WavefrontObject{
 
             // ★ 预计算模型空间法线（必须在所有加载期顶点/法线变换之后调用）
             buildLocalFaceNormals();
+            // ★ 封闭网格自动启用背面剔除 (开口模型/贴图镂空模型保持原行为)
+            detectClosedMesh();
         }
 
         Log.info("[Create] WavefrontObject loaded: " + drawnVertices.size + " verts, " + faces.size + " faces, boundRadius=" + boundRadius);
@@ -692,6 +694,69 @@ public class WavefrontObject{
         }
     }
 
+    // ===== 渲染优化: 视野裁剪 / 远景 LOD / 封闭网格背面剔除 =====
+    /** 是否启用视野裁剪与远景 LOD (两者只在没有顶点回调时生效) */
+    public static boolean viewCulling = true;
+    /** 模型投影直径小于该屏幕像素时, 以一个色点代替 */
+    public static float lodPixels = 5f;
+
+    /** 离屏返回 true; 过小时画占位色点并返回 true。 */
+    protected boolean cullOrSimplify(float x, float y){
+        if(!viewCulling || Core.camera == null || Vars.renderer == null) return false;
+        // 2 倍余量覆盖透视放大与离心模型
+        float r = boundRadius * defaultScl * size * 2f + 8f;
+        arc.math.geom.Vec2 c = Core.camera.position;
+        if(Math.abs(x - c.x) > Core.camera.width / 2f + r || Math.abs(y - c.y) > Core.camera.height / 2f + r) return true;
+        float pixels = boundRadius * defaultScl * size * 2f * Core.graphics.getWidth() / Math.max(1f, Core.camera.width);
+        if(pixels < lodPixels){
+            float z = Draw.z();
+            Draw.z(drawLayer);
+            Draw.color(lightColor);
+            Fill.circle(x, y, boundRadius * defaultScl * size * 0.8f);
+            Draw.color();
+            Draw.z(z);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 检测网格是否由封闭体组成且法线与绕序一致朝外; 是则开启背面剔除, 省掉约一半的面提交。
+     * 要求: 无贴图、无透明材质、每条有向边都能找到反向配对、有向体积为正。
+     */
+    private void detectClosedMesh(){
+        if(cullBackfaces || !hasNormal || hasTexture || faces.isEmpty()) return;
+        ObjectMap<String, Integer> edges = new ObjectMap<>();
+        double volume = 0;
+        for(Face f : faces){
+            if(f.localNormal == null || (f.mat != null && f.mat.alpha < 1f)) return;
+            Vec3 a = f.verts[0].source, b = f.verts[1].source, c = f.verts[2].source;
+            float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+            float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            if(nx * f.localNormal.x + ny * f.localNormal.y + nz * f.localNormal.z < 0f) return;
+            for(int i = 0; i < f.verts.length; i++){
+                String p = key(f.verts[i].source), q = key(f.verts[(i + 1) % f.verts.length].source);
+                edges.put(p + ">" + q, edges.get(p + ">" + q, 0) + 1);
+            }
+            for(int i = 1; i + 1 < f.verts.length; i++){
+                Vec3 v1 = f.verts[i].source, v2 = f.verts[i + 1].source;
+                volume += a.x * (v1.y * v2.z - v1.z * v2.y) - a.y * (v1.x * v2.z - v1.z * v2.x) + a.z * (v1.x * v2.y - v1.y * v2.x);
+            }
+        }
+        if(volume <= 0) return;
+        for(ObjectMap.Entry<String, Integer> e : edges.entries()){
+            int split = e.key.indexOf('>');
+            String reverse = e.key.substring(split + 1) + ">" + e.key.substring(0, split);
+            if(edges.get(reverse, 0).intValue() != e.value.intValue()) return;
+        }
+        cullBackfaces = true;
+        Log.info("[3D] @ is a closed mesh, back-face culling enabled", textureName);
+    }
+
+    private static String key(Vec3 v){
+        return Math.round(v.x * 1000f) + "," + Math.round(v.y * 1000f) + "," + Math.round(v.z * 1000f);
+    }
+
     private boolean canLoadTex(){
         return !Vars.headless && Core.atlas != null && hasTexture;
     }
@@ -701,6 +766,8 @@ public class WavefrontObject{
     }
 
     public void draw(float x, float y, float rX, float rY, float rZ, Cons<Vec3> cons){
+        // 离屏/过小时直接跳过整条变换-着色-提交流程
+        if(cons == null && cullOrSimplify(x, y)) return;
         // ★ zOffset 防御补丁：每帧重置实例序号，保证同一帧内不同实例有唯一 zOffset
         long frameId = Core.graphics != null ? Core.graphics.getFrameId() : 0L;
         if(frameId != lastFrameId){

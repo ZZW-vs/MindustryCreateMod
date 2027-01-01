@@ -74,7 +74,7 @@ public class TriJointLegsAbility extends Ability {
     public void init(UnitType type) {
         super.init(type);
         // 加载中段腿贴图, 不存在时退化为 legRegion (与 PU_V8 行为一致)
-        legMiddleRegion = Core.atlas.find(type.name + "-leg-middle", type.legRegion);
+        if(!mindustry.Vars.headless) legMiddleRegion = Core.atlas.find(type.name + "-leg-middle", type.legRegion);
     }
 
     @Override

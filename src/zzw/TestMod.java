@@ -54,6 +54,9 @@ public class TestMod extends Mod{
         zzw.content.units.entities.WorldUnitEntity.setupDeckIsolation();
 
 
+        // ★ 五阶段进阶体系 (进阶指南 + 建造菜单分层)
+        zzw.content.completion.Z_Progression.setup(this);
+
         Events.on(EventType.ClientLoadEvent.class, e -> {
             // ★ 阻断游戏联网拉取"在线模组列表" (国内网络会超时, 表现为"导入报错")
             disableOnlineModBrowser();
@@ -196,6 +199,9 @@ public class TestMod extends Mod{
         // PU_V8 扭矩/热量/磁力系统 (power/crafting/production 类别末尾)
         Z_Torque.load();
 
+        // PU_V8 原版此前未移植的方块 (扭矩/热量设备与环境块)
+        zzw.content.completion.Z_Completion.load();
+
         // PU_V8 物品运输方块 (传送器 + 3 种传送带)
         Z_Distribution.load();
 
@@ -281,7 +287,7 @@ public class TestMod extends Mod{
         ShaderLib.load();
 
         // ★ 加载黑洞后处理系统 (必须在所有内容加载之后, 确保纹理已加载)
-        blackHoleSFX.load();
+        if(!mindustry.Vars.headless) blackHoleSFX.load();
 
         // ★ 雷光系炮台升级线 (smite/rift/rift_pro/fracture)
         //   必须在 Z_TechTree.load() 之前: 科技树会引用这些字段挂树,
