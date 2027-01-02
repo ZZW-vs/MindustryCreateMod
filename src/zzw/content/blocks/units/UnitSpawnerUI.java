@@ -4,6 +4,10 @@ import arc.Core;
 import arc.func.Intc;
 import arc.func.Prov;
 import arc.math.Mathf;
+import arc.math.geom.Vec2;
+import arc.scene.Element;
+import arc.scene.event.ClickListener;
+import arc.scene.event.InputEvent;
 import arc.scene.style.Drawable;
 import arc.scene.style.TextureRegionDrawable;
 import arc.scene.ui.ButtonGroup;
@@ -11,10 +15,12 @@ import arc.scene.ui.ImageButton;
 import arc.scene.ui.ImageButton.ImageButtonStyle;
 import arc.scene.ui.Label;
 import arc.scene.ui.TextButton;
+import arc.scene.ui.TextField;
 import arc.scene.ui.Tooltip;
 import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.struct.Seq;
+import arc.util.Align;
 import arc.util.Scaling;
 import arc.util.Strings;
 import mindustry.Vars;
@@ -26,8 +32,6 @@ import mindustry.graphics.Pal;
 import mindustry.type.UnitType;
 import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
-import zzw.content.Faction;
-import zzw.content.FactionMeta;
 import zzw.content.units.flame.FlameOutSFX;
 
 import static mindustry.Vars.tilesize;
@@ -38,9 +42,11 @@ import static mindustry.Vars.world;
  *
  * <p>布局原则:
  * <ul>
- *   <li>方块内只放"快捷卡片" (当前单位 / 快捷队伍 / 生成 / 打开完整配置), 避免浮动面板过高过窄;</li>
+ *   <li>方块内放"快捷卡片" (当前单位 / 快捷单位图标 / 快捷队伍色块 / 生成 / 打开完整配置), 避免浮动面板过高过窄;</li>
  *   <li>完整配置对话框按窗口宽度自适应: 宽屏双栏 (单位网格 + 右侧配置), 窄屏单栏四页签;</li>
  *   <li>尺寸统一用 {@code 物理像素 / Scl.scl()} 换算成 UI 单位, 手机与桌面都不会溢出;</li>
+ *   <li>所有数值项 (数量 / 间距 / X / Y) 都是"输入框 + ± 按钮", 可以直接打字;</li>
+ *   <li>队伍色块按图片铺满按钮绘制, 选中态靠样式描边, 不会出现"一大块按钮里一个小色点";</li>
  *   <li>控件高度 38~52、图标 40~104, 采用原版 {@code Tex.pane} / {@code Styles} 视觉。</li>
  * </ul></p>
  */
@@ -49,6 +55,8 @@ public final class UnitSpawnerUI{
     private static final float WIDE_BREAKPOINT = 820f;
     /** 列表格列宽 (图标按钮 48 + 间距) */
     private static final float CELL = 52f;
+    /** 快捷面板 / 对话框里队伍色块的边长 (一眼能点准) */
+    private static final float TEAM_SWATCH = 54f;
 
     /** 当前筛选 (0 全部 / 1 地面 / 2 空中 / 3 海军), UI 级偏好, 全局共享 */
     private static int filterKind;
@@ -81,7 +89,7 @@ public final class UnitSpawnerUI{
     public static void buildConfig(UnitSpawner.UnitSpawnerBuild build, Table table){
         table.margin(0f);
 
-        float width = Mathf.clamp(uiWidth() * 0.40f, 320f, 380f);
+        float width = Mathf.clamp(uiWidth() * 0.42f, 340f, 430f);
         width = Math.min(width, uiWidth() - 24f);
 
         Table card = new Table(Tex.pane);
@@ -90,12 +98,18 @@ public final class UnitSpawnerUI{
 
         card.add(unitHeader(build, 56f)).growX().row();
 
-        // 快捷队伍色块
+        // 快捷单位: 方块内直接点图标就能换单位, 不用先开完整配置
+        card.add(quickUnitPicker(build)).growX().row();
+
+        // 快捷队伍色块 (放大) + 更多队伍入口
         Table teams = new Table();
         teams.left();
         for(Team team : Team.baseTeams){
-            teamButton(teams, build, team, 40f);
+            teamButton(teams, build, team, TEAM_SWATCH);
         }
+        ImageButton more = teams.button(Icon.grid, Styles.cleari, 26f, () -> openTeamDialog(build))
+            .size(TEAM_SWATCH).pad(2f).get();
+        more.addListener(tip(t("ui.spawner.more-teams")));
         card.add(teams).left().row();
 
         // 生成
@@ -114,6 +128,32 @@ public final class UnitSpawnerUI{
         card.button(t("ui.spawner.open-config"), Styles.flatBordert, () -> openDialog(build)).growX().height(40f);
 
         table.add(card).width(width);
+    }
+
+    /** 方块内快捷单位网格: 只放图标, 点击即换单位, 完整列表仍在完整配置里 */
+    private static Table quickUnitPicker(UnitSpawner.UnitSpawnerBuild build){
+        Table box = new Table(Styles.black6);
+        box.top();
+        box.margin(6f);
+
+        Table grid = new Table();
+        grid.top().left();
+
+        int columns = 7;
+        int count = 0;
+        for(UnitType unit : UnitSpawner.spawnableUnits()){
+            ImageButton button = new ImageButton(new TextureRegionDrawable(unit.fullIcon), Styles.clearTogglei);
+            button.getImageCell().size(40f).scaling(Scaling.fit);
+            button.clicked(() -> build.configure(UnitSpawner.config(UnitSpawner.KIND_UNIT, unit.id)));
+            button.update(() -> button.setChecked(build.unitId == unit.id));
+            button.addListener(unitTooltip(unit));
+
+            grid.add(button).size(46f).pad(2f);
+            if(++count % columns == 0) grid.row();
+        }
+
+        box.pane(Styles.smallPane, pane -> pane.add(grid).top().left()).height(168f).growX();
+        return box;
     }
 
     /** 顶部单位卡: 强调色条 + 大图标 + 名称/队伍 + 实时属性块。 */
@@ -179,13 +219,13 @@ public final class UnitSpawnerUI{
 
             Table side = new Table();
             side.top();
-            buildSidePanel(side, build);
+            buildSidePanel(side, build, dialog);
 
             main.add(left).grow().top();
             main.pane(Styles.smallPane, pane -> pane.add(side).top().growX())
                 .width(360f).growY().top().padLeft(8f);
         }else{
-            buildTabbed(main, build, width - 20f, height - 190f);
+            buildTabbed(main, build, width - 20f, height - 190f, dialog);
         }
 
         root.add(main).grow().row();
@@ -308,7 +348,7 @@ public final class UnitSpawnerUI{
     }
 
     /** 窄屏: 四个页签共用一块内容区 */
-    private static void buildTabbed(Table parent, UnitSpawner.UnitSpawnerBuild build, float width, float height){
+    private static void buildTabbed(Table parent, UnitSpawner.UnitSpawnerBuild build, float width, float height, BaseDialog dialog){
         int[] mode = {0};
         String[] keys = {"ui.spawner.units", "ui.spawner.team", "ui.spawner.position", "ui.spawner.batch"};
 
@@ -339,7 +379,7 @@ public final class UnitSpawnerUI{
         buildUnitPicker(unitPanel, build, width);
         unitPanel.add(unitSummary(build)).growX().padTop(6f).row();
         buildTeamPanel(teamPanel, build, width);
-        buildPositionPanel(posPanel, build, width);
+        buildPositionPanel(posPanel, build, width, dialog);
         buildBatchPanel(batchPanel, build, width);
 
         parent.stack(unitPanel, teamPanel, posPanel, batchPanel).grow();
@@ -347,7 +387,7 @@ public final class UnitSpawnerUI{
 
     // ==================== 右侧 / 页签内容 ====================
 
-    private static void buildSidePanel(Table side, UnitSpawner.UnitSpawnerBuild build){
+    private static void buildSidePanel(Table side, UnitSpawner.UnitSpawnerBuild build, BaseDialog dialog){
         Table preview = card(side, t("ui.spawner.preview"));
         buildPreview(preview, build);
 
@@ -355,7 +395,7 @@ public final class UnitSpawnerUI{
         Table base = new Table();
         int i = 0;
         for(Team team : Team.baseTeams){
-            teamButton(base, build, team, 42f);
+            teamButton(base, build, team, TEAM_SWATCH);
             if(++i % 3 == 0) base.row();
         }
         teams.add(base).left().row();
@@ -366,6 +406,8 @@ public final class UnitSpawnerUI{
 
         Table pos = card(side, t("ui.spawner.position"));
         buildPositionRows(pos, build);
+        pos.button(t("ui.spawner.pick-position"), Icon.pick, Styles.cleart, () -> pickOnMap(build, dialog))
+            .growX().height(44f).padTop(2f).row();
 
         Table batch = card(side, t("ui.spawner.batch"));
         buildBatchRows(batch, build);
@@ -374,7 +416,7 @@ public final class UnitSpawnerUI{
     private static void buildTeamPanel(Table parent, UnitSpawner.UnitSpawnerBuild build, float width){
         Table base = new Table();
         for(Team team : Team.baseTeams){
-            teamButton(base, build, team, 46f);
+            teamButton(base, build, team, TEAM_SWATCH);
         }
         parent.add(base).left().padBottom(4f).row();
         parent.label(() -> "[lightgray]" + f("ui.spawner.current-team", build.spawnTeam().localized()))
@@ -401,15 +443,15 @@ public final class UnitSpawnerUI{
         }).growX().padTop(8f).left();
     }
 
-    private static void buildPositionPanel(Table parent, UnitSpawner.UnitSpawnerBuild build, float width){
+    private static void buildPositionPanel(Table parent, UnitSpawner.UnitSpawnerBuild build, float width, BaseDialog dialog){
         Table card = new Table(Tex.pane);
         card.margin(10f);
         card.defaults().padBottom(8f);
         buildPositionRows(card, build);
         card.table(actions -> {
-            actions.button(t("ui.spawner.reset-position"), Styles.cleart, () -> resetPosition(build))
+            actions.button(t("ui.spawner.pick-position"), Icon.pick, Styles.cleart, () -> pickOnMap(build, dialog))
                 .growX().height(46f).padRight(6f);
-            actions.button(t("ui.spawner.set-position"), Styles.cleart, () -> showPositionInput(build))
+            actions.button(t("ui.spawner.reset-position"), Styles.cleart, () -> resetPosition(build))
                 .growX().height(46f);
         }).growX().padTop(4f).left();
 
@@ -433,32 +475,32 @@ public final class UnitSpawnerUI{
 
     private static Table positionRow(UnitSpawner.UnitSpawnerBuild build, int kind, String labelKey, Drawable leftIcon, Drawable rightIcon){
         Table row = new Table();
-        row.add("[lightgray]" + t(labelKey) + "[]").width(46f).left();
+        row.add("[lightgray]" + t(labelKey) + "[]").width(34f).left();
 
-        Label value = row.add("").width(64f).center().get();
-        value.setText("[white]" + Mathf.round((kind == UnitSpawner.KIND_X ? build.unitX : build.unitY) / tilesize));
-        int[] last = {Integer.MIN_VALUE};
-        value.update(() -> {
-            int current = Mathf.round((kind == UnitSpawner.KIND_X ? build.unitX : build.unitY) / tilesize);
-            if(last[0] != current){
-                last[0] = current;
-                value.setText("[white]" + current);
-            }
+        // 直接输入格坐标, 不再只能看数字或点 ±
+        TextField field = row.field(String.valueOf(tileOf(build, kind)), text -> applyTileInput(build, kind, text))
+            .width(88f).height(44f).padLeft(4f).padRight(4f).get();
+        field.setMaxLength(6);
+        field.setAlignment(Align.center);
+        field.update(() -> {
+            if(field.hasKeyboard()) return;
+            String value = String.valueOf(tileOf(build, kind));
+            if(!value.equals(field.getText())) field.setText(value);
         });
 
-        row.button(leftIcon, Styles.cleari, 26f, () -> stepPosition(build, kind, -tilesize)).size(52f, 44f);
-        row.button(rightIcon, Styles.cleari, 26f, () -> stepPosition(build, kind, tilesize)).size(52f, 44f);
+        row.button(leftIcon, Styles.cleari, 24f, () -> stepPosition(build, kind, -tilesize)).size(50f, 44f).pad(2f);
+        row.button(rightIcon, Styles.cleari, 24f, () -> stepPosition(build, kind, tilesize)).size(50f, 44f).pad(2f);
         return row;
     }
 
     private static void buildBatchRows(Table parent, UnitSpawner.UnitSpawnerBuild build){
-        stepper(parent, "ui.spawner.amount", () -> build.batch,
+        intRow(parent, "ui.spawner.amount", () -> build.batch,
             value -> build.configure(UnitSpawner.config(UnitSpawner.KIND_BATCH, value)),
-            1, UnitSpawner.MAX_BATCH, 1);
+            1, UnitSpawner.MAX_BATCH);
 
-        stepper(parent, "ui.spawner.spacing", () -> build.spread,
+        intRow(parent, "ui.spawner.spacing", () -> build.spread,
             value -> build.configure(UnitSpawner.config(UnitSpawner.KIND_SPREAD, value)),
-            0, UnitSpawner.MAX_SPREAD, 1);
+            0, UnitSpawner.MAX_SPREAD);
     }
 
     /** 单位属性预览, 仅在选中单位变化时重建 */
@@ -484,8 +526,8 @@ public final class UnitSpawnerUI{
             statPair(grid, "ui.spawner.weapons", String.valueOf(unit.weapons.size),
                 "ui.spawner.dps", String.valueOf(Mathf.round(FlameOutSFX.inst.getUnitDps(unit))));
             grid.row();
-            statPair(grid, "ui.spawner.type", typeName(unit),
-                "ui.spawner.source", sourceName(unit));
+            grid.add("[lightgray]" + t("ui.spawner.type") + "[]").width(64f);
+            grid.add("[white]" + typeName(unit)).left().growX();
 
             info.add(grid).growX().row();
         };
@@ -512,12 +554,6 @@ public final class UnitSpawnerUI{
 
     private static String typeName(UnitType unit){
         return unit.flying ? t("ui.spawner.air") : unit.naval ? t("ui.spawner.naval") : t("ui.spawner.ground");
-    }
-
-    private static String sourceName(UnitType unit){
-        Faction faction = FactionMeta.map(unit);
-        if(faction == null) return t("ui.spawner.vanilla");
-        return faction.localizedName == null ? faction.name : faction.localizedName;
     }
 
     // ==================== 队伍对话框 ====================
@@ -601,7 +637,7 @@ public final class UnitSpawnerUI{
         return card;
     }
 
-    /** 队伍色块 (每个按钮复制一份样式, 不修改全局 Styles, 避免染色串到其它界面) */
+    /** 队伍色块 (每个按钮复制一份样式, 不修改全局 Styles; 图片铺满按钮, 只留一圈描边) */
     private static void teamButton(Table parent, UnitSpawner.UnitSpawnerBuild build, Team team, float size){
         ImageButtonStyle style = new ImageButtonStyle(Styles.clearTogglei);
         style.imageUpColor = team.color.cpy();
@@ -609,6 +645,9 @@ public final class UnitSpawnerUI{
         style.imageCheckedColor = team.color.cpy();
 
         ImageButton button = new ImageButton(Tex.whiteui, style);
+        // 让色块自己铺满按钮: 默认图片是居中小尺寸, 看起来像"大框里一个小点"
+        button.getImageCell().grow().pad(4f);
+        button.getImage().setScaling(Scaling.stretch);
         button.clicked(() -> build.configure(UnitSpawner.config(UnitSpawner.KIND_TEAM, team.id)));
         button.update(() -> button.setChecked(build.teamId == team.id));
 
@@ -622,25 +661,37 @@ public final class UnitSpawnerUI{
         parent.add(button).size(size).pad(2f);
     }
 
-    private static void stepper(Table parent, String labelKey, Prov<Integer> get, Intc set, int min, int max, int step){
+    /** 数值行: 标签 + "-" + 输入框 + "+", 输入框可以直接打字 */
+    private static void intRow(Table parent, String labelKey, Prov<Integer> get, Intc set, int min, int max){
         Table row = new Table(Tex.pane);
         row.margin(8f);
         row.add("[lightgray]" + t(labelKey) + "[]").left().growX();
-        row.button("-", Styles.defaultt, () -> set.get(Math.max(min, get.get() - step))).size(54f, 44f);
+        row.button("-", Styles.defaultt, () -> set.get(Math.max(min, get.get() - 1))).size(54f, 44f);
 
-        Label value = row.add("").width(64f).center().get();
-        value.setText("[white]" + get.get());
-        int[] last = {Integer.MIN_VALUE};
-        value.update(() -> {
-            int current = get.get();
-            if(last[0] != current){
-                last[0] = current;
-                value.setText("[white]" + current);
-            }
+        TextField field = row.field(String.valueOf(get.get()), text -> {
+            String value = text.trim();
+            if(value.isEmpty() || !Strings.canParseInt(value)) return;
+            set.get(Mathf.clamp(Strings.parseInt(value), min, max));
+        }).width(80f).height(44f).padLeft(6f).padRight(6f).get();
+        field.setMaxLength(4);
+        field.setAlignment(Align.center);
+        field.update(() -> {
+            if(field.hasKeyboard()) return;
+            String value = String.valueOf(get.get());
+            if(!value.equals(field.getText())) field.setText(value);
         });
 
-        row.button("+", Styles.defaultt, () -> set.get(Math.min(max, get.get() + step))).size(54f, 44f);
+        row.button("+", Styles.defaultt, () -> set.get(Math.min(max, get.get() + 1))).size(54f, 44f);
         parent.add(row).growX().padBottom(8f).row();
+    }
+
+    /** 统一的小提示气泡 */
+    private static Tooltip tip(String text){
+        return new Tooltip(t -> {
+            t.background(Tex.pane);
+            t.margin(6f);
+            t.label(() -> text);
+        });
     }
 
     private static Table actionBar(UnitSpawner.UnitSpawnerBuild build, BaseDialog dialog){
@@ -688,10 +739,32 @@ public final class UnitSpawnerUI{
         return result;
     }
 
+    /** 当前坐标对应的格号 (与显示/输入保持一致) */
+    private static int tileOf(UnitSpawner.UnitSpawnerBuild build, int kind){
+        return Mathf.round((kind == UnitSpawner.KIND_X ? build.unitX : build.unitY) / tilesize);
+    }
+
     private static void stepPosition(UnitSpawner.UnitSpawnerBuild build, int kind, float delta){
         float value = (kind == UnitSpawner.KIND_X ? build.unitX : build.unitY) + delta;
         float max = kind == UnitSpawner.KIND_X ? world.unitWidth() : world.unitHeight();
         build.configure(UnitSpawner.config(kind, (int)Mathf.clamp(value, 0f, max)));
+    }
+
+    /** 输入框里的格坐标 -> 世界坐标; 非法输入直接忽略, 不用弹框打断连续输入 */
+    private static void applyTileInput(UnitSpawner.UnitSpawnerBuild build, int kind, String text){
+        String value = text.trim();
+        if(value.isEmpty()) return;
+
+        float tile;
+        try{
+            tile = Float.parseFloat(value);
+        }catch(NumberFormatException ignored){
+            return;
+        }
+        if(Float.isNaN(tile)) return;
+
+        float max = kind == UnitSpawner.KIND_X ? world.width() : world.height();
+        build.configure(UnitSpawner.config(kind, (int)(Mathf.clamp(tile, 0f, max - 1f) * tilesize)));
     }
 
     private static void resetPosition(UnitSpawner.UnitSpawnerBuild build){
@@ -699,32 +772,34 @@ public final class UnitSpawnerUI{
         build.configure(UnitSpawner.config(UnitSpawner.KIND_Y, (int)build.y));
     }
 
-    private static void showPositionInput(UnitSpawner.UnitSpawnerBuild build){
-        Vars.ui.showTextInput(t("ui.spawner.set-position"), t("ui.spawner.x"), 6,
-            String.valueOf(Mathf.round(build.unitX / tilesize)), true, xs -> {
-                if(!applyPosition(build, UnitSpawner.KIND_X, xs)) return;
-                Vars.ui.showTextInput(t("ui.spawner.set-position"), t("ui.spawner.y"), 6,
-                    String.valueOf(Mathf.round(build.unitY / tilesize)), true,
-                    ys -> applyPosition(build, UnitSpawner.KIND_Y, ys));
-            });
-    }
+    /**
+     * 在地图上直接点选目标点: 先隐藏对话框, 铺一层全屏点击层, 点哪算哪。
+     *
+     * <p>只发 KIND_X / KIND_Y 配置包, 坐标依旧由服务端 clamp 后落盘, 联机时不会出现
+     * "客户端自己改了坐标但服务端不知道" 的情况。</p>
+     */
+    private static void pickOnMap(UnitSpawner.UnitSpawnerBuild build, BaseDialog dialog){
+        dialog.hide();
 
-    private static boolean applyPosition(UnitSpawner.UnitSpawnerBuild build, int kind, String text){
-        float tile;
-        try{
-            tile = Float.parseFloat(text.trim());
-        }catch(NumberFormatException e){
-            Vars.ui.showErrorMessage(t("ui.spawner.invalid-position"));
-            return false;
-        }
+        Element hitter = new Element();
+        hitter.setFillParent(true);
+        hitter.update(hitter::toFront);
+        hitter.addListener(new ClickListener(){
+            @Override
+            public void clicked(InputEvent event, float x, float y){
+                Vec2 pos = Core.camera.unproject(x, y);
+                float worldX = Mathf.clamp(pos.x, 0f, world.unitWidth());
+                float worldY = Mathf.clamp(pos.y, 0f, world.unitHeight());
 
-        float max = kind == UnitSpawner.KIND_X ? world.width() : world.height();
-        if(tile < 0f || tile > max){
-            Vars.ui.showErrorMessage(t("ui.spawner.invalid-position"));
-            return false;
-        }
+                build.configure(UnitSpawner.config(UnitSpawner.KIND_X, (int)worldX));
+                build.configure(UnitSpawner.config(UnitSpawner.KIND_Y, (int)worldY));
 
-        build.configure(UnitSpawner.config(kind, (int)(tile * tilesize)));
-        return true;
+                hitter.remove();
+                if(build.isValid()) dialog.show();
+            }
+        });
+
+        Core.scene.add(hitter);
+        Vars.ui.hudfrag.showToast(new TextureRegionDrawable(Icon.pick), t("ui.spawner.pick-hint"));
     }
 }

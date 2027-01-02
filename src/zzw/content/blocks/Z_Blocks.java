@@ -446,6 +446,8 @@ public class Z_Blocks {
     // 参考 unitspawner-mod: 1x1、非实体、逻辑类目、仅沙盒可见 (无建造成本)
     private static void createUnitSpawner() {
         unitSpawner = new UnitSpawner("unit-spawner") {{
+            // 沙盒工具方块: 血量拉满, 不会被流弹或单位顺手拆掉
+            health = 10000000;
             requirements(Category.logic, BuildVisibility.sandboxOnly, ItemStack.with());
         }};
     }

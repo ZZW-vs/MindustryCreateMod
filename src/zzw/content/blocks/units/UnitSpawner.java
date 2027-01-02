@@ -40,18 +40,18 @@ import static mindustry.Vars.world;
  *
  * <p>加强项:
  * <ul>
- *   <li>批量生成 (1..25) 与按格间距的方阵排布, 一次生成一队单位;</li>
- *   <li>UI 侧单位类型筛选 (全部/地面/空中/海军) 与属性预览;</li>
- *   <li>生成坐标支持按格步进、回到方块中心、精确输入;</li>
+ *   <li>批量生成 (1..64) 与按格间距的方阵排布 (间距 0..512 格), 一次生成一队单位;</li>
+ *   <li>UI 侧单位类型筛选 (全部/地面/空中/海军) 与属性预览, 方块内还能直接点图标换单位;</li>
+ *   <li>生成坐标支持按格步进、回到方块中心、精确输入、地图上直接点选;</li>
  *   <li>生成前校验内部单位/隐藏单位/被禁用单位, 避免刷出引擎实体或崩溃;</li>
  *   <li>方块本身不 tick (update = false, 仅靠 destructible 保证 Building 存在), 单位列表惰性缓存, 不做逐帧全量扫描。</li>
  * </ul></p>
  */
 public class UnitSpawner extends Block{
     /** 一次最多生成的数量 */
-    public static final int MAX_BATCH = 25;
+    public static final int MAX_BATCH = 64;
     /** 阵型间距上限 (格) */
-    public static final int MAX_SPREAD = 8;
+    public static final int MAX_SPREAD = 512;
 
     /** 配置种类 (打包进 Integer 的高 4 位) */
     public static final int KIND_UNIT = 0,
@@ -116,7 +116,7 @@ public class UnitSpawner extends Block{
         public float unitX, unitY;
         /** 批量生成数量 */
         public int batch = 1;
-        /** 阵型间距 (格) */
+        /** 阵型间距 (格), 上限 {@link #MAX_SPREAD} 超过单字节, 存档用 short */
         public int spread = 2;
         /** 客户端 UI 页签 (0 单位 / 1 队伍 / 2 位置 / 3 批量), 不参与存档 */
         public int uiMode;
@@ -244,7 +244,8 @@ public class UnitSpawner extends Block{
             write.f(unitX);
             write.f(unitY);
             write.b(batch);
-            write.b(spread);
+            // 间距上限 512 > 255, 必须用 short
+            write.s(spread);
         }
 
         @Override
@@ -255,7 +256,7 @@ public class UnitSpawner extends Block{
             unitX = read.f();
             unitY = read.f();
             batch = read.b() & 0xff;
-            spread = read.b() & 0xff;
+            spread = read.s();
 
             // 旧存档 / 异常数据兜底, 避免绘制与生成时越界
             if(unitId < 0) unitId = UnitTypes.dagger.id;
