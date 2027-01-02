@@ -353,7 +353,7 @@ public class Chopper extends GraphBlock{
         @Override
         public void buildConfiguration(Table table){
             table.button(Tex.whiteui, Styles.clearNonei, 50f, () -> {
-                BaseDialog dialog = new BaseDialog("Edit Blueprint");
+                BaseDialog dialog = new BaseDialog(Core.bundle.get("bar.blueprint.title", "编辑蓝图"));
                 dialog.setFillParent(false);
                 ModularConstructorUI mtd = ModularConstructorUI.applyModularConstructorUI(dialog.cont, partsRegion, Math.round(partsRegion.width / 32f), Math.round(partsRegion.height / 32f),
                     partInfo, gridW, gridH, bluePrint, getPartsCategories(), partCostAccum

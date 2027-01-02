@@ -11,6 +11,7 @@ import arc.math.Angles;
 import arc.math.Mathf;
 import arc.math.geom.Geometry;
 import arc.math.geom.Point2;
+import arc.scene.ui.Label;
 import arc.scene.ui.layout.Table;
 import arc.struct.IntSeq;
 import arc.struct.OrderedMap;
@@ -573,24 +574,32 @@ public class ModularTurret extends Turret implements GraphBlockBase{
                     PartInfo.text("modular.preset.grenade", "燃烧榴弹"), PartInfo.text("modular.preset.chain", "追踪速射"), PartInfo.text("modular.preset.triple", "三联要塞")};
                 // 一键模板
                 dialog.cont.row();
-                dialog.cont.table(t -> {
-                    t.add("[accent]" + PartInfo.text("modular.presets", "一键模板")).padRight(8f);
+                dialog.cont.table(Styles.black6, t -> {
+                    t.margin(8f);
+                    t.left();
+                    t.add("[accent]" + PartInfo.text("modular.presets", "一键模板")).padRight(12f);
                     for(int i = 0; i < presetNames.length; i++){
                         int id = i;
-                        t.button(presetNames[i], () -> {
+                        t.button(presetNames[i], Styles.flatBordert, () -> {
                             configure(preset(id));
                             dialog.hide();
-                        }).size(124f, 44f).pad(3f);
+                        }).growX().height(46f).pad(3f);
                     }
-                }).colspan(3).padTop(6f);
+                }).growX().colspan(3).padTop(8f);
                 // 实时设计分析 (与炮台实体共用 TurretDesign)
                 dialog.cont.row();
-                int[] tick = {0};
-                dialog.cont.label(() -> "").colspan(3).center().update(l -> {
-                    if(tick[0]++ % 10 != 0) return;
-                    IntSeq now = UnityUtils.unpackIntsFromString(mtd.getPackedSave());
-                    l.setText(report(TurretDesign.analyze(now, parts, gridW, gridH)).replace("\n", "    "));
-                }).width(900f).wrap();
+                dialog.cont.table(Styles.black6, t -> {
+                    t.margin(8f);
+                    t.left();
+                    t.image(Icon.infoSmall).size(18f).padRight(6f);
+                    Label reportLabel = t.add("").growX().wrap().left().get();
+                    int[] tick = {0};
+                    reportLabel.update(() -> {
+                        if(tick[0]++ % 10 != 0) return;
+                        IntSeq now = UnityUtils.unpackIntsFromString(mtd.getPackedSave());
+                        reportLabel.setText(report(TurretDesign.analyze(now, parts, gridW, gridH)).replace("\n", "    "));
+                    });
+                }).growX().colspan(3).padTop(6f);
                 dialog.buttons.button("@ok", () -> {
                     configure(mtd.getPackedSave());
                     dialog.hide();

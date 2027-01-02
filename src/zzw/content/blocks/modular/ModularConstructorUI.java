@@ -16,8 +16,10 @@ import arc.scene.event.InputListener;
 import arc.scene.ui.Button;
 import arc.scene.ui.Button.ButtonStyle;
 import arc.scene.ui.ImageButton;
+import arc.scene.ui.Label;
 import arc.scene.ui.ScrollPane;
 import arc.scene.ui.layout.Cell;
+import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.struct.GridMap;
 import arc.struct.IntSeq;
@@ -25,6 +27,7 @@ import arc.struct.OrderedMap;
 import arc.struct.OrderedSet;
 import arc.struct.Seq;
 import arc.util.Align;
+import arc.util.Scaling;
 import mindustry.gen.Icon;
 import mindustry.gen.Tex;
 import mindustry.type.Item;
@@ -44,6 +47,10 @@ import static mindustry.Vars.*;
 public class ModularConstructorUI extends Element{
     /** 编辑网格单格像素 */
     static int CELL = 46;
+    /** 面板强调色 (标题条 / 选中零件预览框) */
+    static final Color accent = Color.valueOf("7fd8ff");
+    /** 网格四周留白: 左侧摆选中零件预览, 其余方向留出画框呼吸感 */
+    static final float GRID_PAD = 44f;
     static final Color[] colorPorts = new Color[100];
     static ImageButton prevChecked;
     static PartType currentCat;
@@ -82,16 +89,42 @@ public class ModularConstructorUI extends Element{
         return pp;
     }
 
+    /** 当前窗口的 UI 宽度 (已按 UI 缩放换算), 面板自适应都以它为基准。 */
+    static float uiWidth(){
+        return Core.graphics.getWidth() / Scl.scl();
+    }
+
+    /** 当前窗口的 UI 高度 (已按 UI 缩放换算)。 */
+    static float uiHeight(){
+        return Core.graphics.getHeight() / Scl.scl();
+    }
+
     /**
      * 把蓝图编辑 UI 挂载到指定 Table 上 (方块 buildConfiguration 调用)。
      *
-     * <p>左侧为零件分类 + 零件列表滚动面板, 中间为编辑网格, 右侧为总造价统计。</p>
+     * <p>版式: 顶栏"标题 + 网格信息", 下方三栏卡片 —— 左栏分类与零件列表、中栏蓝图网格、
+     * 右栏合计造价。格子大小由窗口剩余空间反推, 分辨率变化时整体缩放而不溢出屏幕。</p>
      */
     public static ModularConstructorUI applyModularConstructorUI(Table table, TextureRegion partsSprite, int spriteW, int spriteH, PartInfo[] partsConfig, int maxW, int maxH, IntSeq preConfig, PartType[] categories, float cstaccum){
         PartInfo.preCalcConnection(partsConfig);
         PartInfo.assignPartSprites(partsConfig, partsSprite, spriteW, spriteH);
+
         ModularConstructorUI modElement = getModularConstructorUI(400f, partsSprite, partsConfig, preConfig, maxW, maxH, cstaccum);
         currentCat = null;
+
+        // ===== 尺寸自适应: 按窗口宽度分三栏, 再用剩余空间反推格子大小 =====
+        float uiW = uiWidth(), uiH = uiHeight();
+        float leftW = Mathf.clamp(uiW * 0.23f, 232f, 312f);
+        float rightW = Mathf.clamp(uiW * 0.16f, 168f, 236f);
+        float gridAreaW = Math.max(240f, uiW - leftW - rightW - 120f);
+        float gridAreaH = Math.max(220f, uiH - 300f);
+        CELL = Mathf.clamp((int)Math.min((gridAreaW - GRID_PAD * 2f) / maxW, (gridAreaH - GRID_PAD * 2f) / maxH), 20, 64);
+        float elemW = maxW * CELL + GRID_PAD * 2f, elemH = maxH * CELL + GRID_PAD * 2f;
+        float listW = leftW - 44f, textW = Math.max(92f, listW - 84f);
+        int costCols = listW >= 214f ? 3 : 2;
+        float costCellW = listW / costCols - 4f;
+
+        // ===== 左栏: 分类 + 零件卡片列表 =====
         Cons<Table> partSelectCons = scrollTable -> {
             float costInc = modElement.costAccum;
             scrollTable.clearChildren();
@@ -109,27 +142,37 @@ public class ModularConstructorUI extends Element{
             for(var pinfo : list){
                 scrollTable.row();
                 addConsButton(scrollTable, butt -> {
-                    butt.top().left().margin(10f).defaults().left().top();
-                    butt.add(pinfo.name).width(170f).left().padBottom(2f).row();
-                    // 直接列出关键属性, 不用每个零件都点 info 才知道它干什么
-                    butt.add("[lightgray]" + PartInfo.summary(pinfo)).width(170f).wrap().left().padBottom(4f).row();
+                    butt.top().left().margin(9f).defaults().left().top();
+                    // 第一行: 零件图标 + 名称 / 关键属性摘要
                     butt.table(topTable -> {
-                        topTable.add(new BorderImage(pinfo.texRegion, 2f)).size(36f).padRight(4f);
-                        topTable.button(Tex.whiteui, Styles.clearNonei, 50f, () -> {
-                            displayPartInfo(pinfo);
-                        }).size(50f).get().getStyle().imageUp = Icon.infoSmall;
-                    }).left().padBottom(4f).row();
-                    butt.add("[accent]" + Core.bundle.get("bar.blueprint.cost", "Cost")).left().padBottom(2f).row();
-                    butt.table(botTable -> addCostGrid(botTable, pinfo.cost, costInc, 2)).left();
-                }, Styles.defaultb, () -> modElement.partsSelect = pinfo).minWidth(150f).padBottom(8f);
+                        topTable.left();
+                        topTable.add(new BorderImage(pinfo.texRegion, 2f)).size(44f).padRight(9f);
+                        topTable.table(txt -> {
+                            txt.left();
+                            txt.add(pinfo.name).left().fontScale(1.05f).padBottom(3f).row();
+                            // 直接列出关键属性, 不用每个零件都点 info 才知道它干什么
+                            txt.add("[lightgray]" + PartInfo.summary(pinfo)).width(textW).wrap().left().fontScale(0.85f);
+                        }).growX().left();
+                    }).growX().padBottom(6f).row();
+                    // 第二行: 造价网格 + 详情按钮
+                    butt.table(botTable -> {
+                        botTable.left();
+                        addCostGrid(botTable, pinfo.cost, costInc, costCols, costCellW);
+                        botTable.button(Tex.whiteui, Styles.clearNonei, 44f, () -> displayPartInfo(pinfo))
+                            .size(40f).padLeft(6f).get().getStyle().imageUp = Icon.infoSmall;
+                    }).growX();
+                }, Styles.defaultb, () -> modElement.partsSelect = pinfo).width(listW).padBottom(7f);
             }
         };
         Table parts = new Table();
         Runnable rebuildParts = () -> partSelectCons.get(parts);
-        ScrollPane pane = new ScrollPane(parts, Styles.defaultPane);
+        ScrollPane pane = new ScrollPane(parts, Styles.smallPane);
+        pane.setScrollingDisabled(true, false);
+        pane.setFadeScrollBars(false);
+
         prevChecked = null;
         Table catTable = new Table();
-        catTable.margin(12f).top().left();
+        catTable.left();
         ImageButton firstCat = null;
         for(var i : categories){
             // 跳过没有任何可放置零件的空分类 (PU132 原版 saw 分类即为空, 点击只会得到空白列表)
@@ -142,6 +185,7 @@ public class ModularConstructorUI extends Element{
             }
             if(!usable) continue;
             ImageButton catButt = new ImageButton(i.region, Styles.clearTogglei);
+            catButt.getImageCell().size(38f).scaling(Scaling.fit);
             catButt.clicked(() -> {
                 currentCat = i;
                 rebuildParts.run();
@@ -149,7 +193,7 @@ public class ModularConstructorUI extends Element{
                 if(prevChecked != null) prevChecked.setChecked(false);
                 prevChecked = catButt;
             });
-            catTable.add(catButt).tooltip(PartInfo.text("part.category." + i.name(), i.name()));
+            catTable.add(catButt).size(46f).padRight(6f).tooltip(PartInfo.text("part.category." + i.name(), i.name()));
             if(firstCat == null){
                 firstCat = catButt;
                 currentCat = i;
@@ -157,36 +201,73 @@ public class ModularConstructorUI extends Element{
                 prevChecked = catButt;
             }
         }
-        rebuildParts.run();
-        Table leftSide = new Table();
-        leftSide.add(catTable).align(Align.left).row();
-        leftSide.add(pane).minWidth(200f).maxHeight(400f).align(Align.top).get().setScrollingDisabled(true, false);
-        leftSide.row();
-        // 操作提示: 原来面板上没有任何文字说明, 玩家不知道能右键删零件
-        leftSide.add("[gray]" + PartInfo.text("bar.blueprint.hint", "左键放置 / 右键移除")).left().padTop(6f);
 
+        Table leftCard = new Table(Styles.black6);
+        leftCard.margin(10f);
+        leftCard.top().left();
+        leftCard.add(catTable).left().growX().padBottom(8f).row();
+        leftCard.add(pane).grow().row();
+
+        // ===== 右栏: 合计造价 =====
         Cons<Table> costCons = cstTable -> {
             cstTable.clearChildren();
-            cstTable.add("[accent]" + Core.bundle.get("bar.blueprint.totalcost", "Total Cost")).padBottom(3f).left().row();
-            cstTable.table(botTable -> {
-                OrderedMap<Item, Integer> csTot = modElement.getTotalCost();
-                int i = 0;
-                for(var cost : csTot){
-                    if(i % 2 == 0) botTable.row();
-                    botTable.table(cell -> {
-                        cell.left();
-                        cell.image(cost.key.uiIcon).size(iconSmall).padRight(3f);
-                        cell.add("[gray]" + cost.value).minWidth(26f).left();
-                    }).width(70f).left();
-                    i++;
-                }
-            }).left();
+            cstTable.top().left();
+            OrderedMap<Item, Integer> csTot = modElement.getTotalCost();
+            if(csTot.size == 0){
+                cstTable.add("[gray]" + PartInfo.text("bar.blueprint.empty", "尚未放置零件")).left().fontScale(0.9f);
+                return;
+            }
+            int i = 0;
+            for(var cost : csTot){
+                if(i % 2 == 0) cstTable.row();
+                cstTable.table(cell -> {
+                    cell.left();
+                    cell.image(cost.key.uiIcon).size(iconSmall).padRight(4f);
+                    cell.add("[lightgray]" + cost.value).minWidth(26f).left();
+                }).width(70f).left().padBottom(2f);
+                i++;
+            }
         };
         Table totals = new Table();
         Runnable rebuildTotals = () -> costCons.get(totals);
-        table.add(leftSide).minWidth(150f).align(Align.top);
-        table.add(modElement).size(Math.max(520f, maxW * CELL + 40f), Math.max(408f, maxH * CELL + 36f));
-        table.add(totals).minWidth(100f).maxHeight(400f).align(Align.top);
+
+        Table rightCard = new Table(Styles.black6);
+        rightCard.margin(10f);
+        rightCard.top().left();
+        rightCard.add("[accent]" + PartInfo.text("bar.blueprint.totalcost", "合计造价")).left().padBottom(5f).row();
+        rightCard.image().color(Color.darkGray).height(2f).growX().padBottom(6f).row();
+        rightCard.pane(Styles.smallPane, p -> p.add(totals).top().left()).grow().row();
+
+        // ===== 顶栏: 标题 + 网格信息 =====
+        table.table(head -> {
+            head.left();
+            head.image().color(accent).size(5f, 34f).padRight(10f);
+            head.table(txt -> {
+                txt.left();
+                txt.add(PartInfo.text("bar.blueprint.workbench", "蓝图工作台")).color(accent).fontScale(1.2f).left().row();
+                // 操作提示: 原来面板上没有文字说明, 玩家不知道能右键删零件
+                txt.add("[gray]" + PartInfo.text("bar.blueprint.hint", "左键放置 / 右键移除")).fontScale(0.85f).left();
+            }).growX().left();
+            head.table(chip -> {
+                chip.right();
+                chip.add("[lightgray]" + PartInfo.text("bar.blueprint.grid", "网格") + "  [white]" + maxW + " × " + maxH)
+                    .right().fontScale(0.95f).row();
+                Label placed = chip.add("").right().fontScale(0.95f).get();
+                int[] lastPlaced = {-1};
+                placed.update(() -> {
+                    if(lastPlaced[0] == modElement.partList.size) return;
+                    lastPlaced[0] = modElement.partList.size;
+                    placed.setText("[lightgray]" + PartInfo.text("bar.blueprint.placed", "已放置") + "  [white]" + lastPlaced[0]);
+                });
+            }).right().padLeft(16f);
+        }).growX().colspan(3).padBottom(10f).row();
+
+        // ===== 三栏主体 =====
+        table.add(leftCard).width(leftW).height(elemH).top().padRight(10f);
+        table.add(modElement).size(elemW, elemH).top();
+        table.add(rightCard).width(rightW).height(elemH).top().padLeft(10f);
+
+        rebuildParts.run();
         modElement.onTileAction = () -> {
             rebuildParts.run();
             rebuildTotals.run();
@@ -204,6 +285,11 @@ public class ModularConstructorUI extends Element{
 
     /** 配方网格: 图标 + 数量按固定列宽对齐, 超过 columns 个自动换行。 */
     static void addCostGrid(Table table, ItemStack[] costs, float costInc, int columns){
+        addCostGrid(table, costs, costInc, columns, 70f);
+    }
+
+    /** 同上, 列宽由调用方给定 (窄面板里放不下 70 的固定列宽)。 */
+    static void addCostGrid(Table table, ItemStack[] costs, float costInc, int columns, float cellW){
         int i = 0;
         for(var cst : costs){
             if(i % columns == 0) table.row();
@@ -211,7 +297,7 @@ public class ModularConstructorUI extends Element{
                 cell.left();
                 cell.image(cst.item.uiIcon).size(iconSmall).padRight(3f);
                 cell.add("[gray]" + Mathf.floor(cst.amount * costInc)).minWidth(26f).left();
-            }).width(70f).left();
+            }).width(cellW).left();
             i++;
         }
     }
@@ -228,19 +314,36 @@ public class ModularConstructorUI extends Element{
         BaseDialog dialog = new BaseDialog(part.name);
         dialog.setFillParent(false);
         Table cont = dialog.cont;
-        cont.margin(12f).top().left();
-        cont.add(part.name).left().padBottom(3f).row();
-        cont.add("[lightgray]" + part.desc).width(480f).wrap().left().padBottom(8f).row();
-        cont.add("[accent]" + Core.bundle.get("bar.blueprint.partstats", "属性")).left().padBottom(3f).row();
-        // 名称定宽 + 数值左对齐, 保证多行属性整齐
-        cont.table(t -> {
-            for(var stat : part.stats){
-                t.row();
-                t.add("[lightgray]" + PartInfo.text(stat.key.name, stat.key.name())).width(120f).left();
-                t.add("[white]" + PartInfo.valueText(stat.value.value)).left();
-            }
-        }).left();
-        dialog.buttons.button("@ok", dialog::hide).size(130f, 60f);
+        cont.margin(12f);
+        float width = Math.min(470f, uiWidth() - 140f);
+        cont.table(Styles.black6, p -> {
+            p.margin(12f).left().defaults().left();
+            // 标题: 零件图 + 名称 / 说明
+            p.table(h -> {
+                h.left();
+                if(part.texRegion != null) h.add(new BorderImage(part.texRegion, 2f)).size(40f).padRight(10f);
+                h.table(txt -> {
+                    txt.left();
+                    txt.add(part.name).color(accent).fontScale(1.15f).left().padBottom(3f).row();
+                    txt.add("[lightgray]" + part.desc).width(width - 80f).wrap().fontScale(0.9f).left();
+                }).growX().left();
+            }).growX().padBottom(8f).row();
+            p.image().color(Color.darkGray).height(2f).growX().padBottom(4f).row();
+            p.add("[accent]" + Core.bundle.get("bar.blueprint.partstats", "属性")).left().padBottom(4f).row();
+            // 名称定宽 + 数值左对齐, 双列排布, 多行属性也保持整齐
+            int[] n = {0};
+            p.table(t -> {
+                for(var stat : part.stats){
+                    if(n[0]++ % 2 == 0) t.row();
+                    t.table(cell -> {
+                        cell.left();
+                        cell.add("[lightgray]" + PartInfo.text(stat.key.name, stat.key.name())).width(92f).left();
+                        cell.add("[white]" + PartInfo.valueText(stat.value.value)).left();
+                    }).left().padRight(20f).padBottom(4f);
+                }
+            }).width(width).left();
+        }).width(width + 24f);
+        dialog.buttons.button("@ok", dialog::hide).size(130f, 54f);
         dialog.show();
     }
 
@@ -312,11 +415,15 @@ public class ModularConstructorUI extends Element{
             // 炮台零件四向通用, 常驻端口菱形只会糊住画面, 仅其它模块化方块显示
             if(p.part.icon == null) drawOpenConnectionPorts(p.part, p.x, p.y, gamx, gamy);
         }
-        Draw.color(Color.black);
-        Fill.rect(x + 20f, y + 20f, 40f, 40f);
+        // 左下角: 当前选中零件预览 (画在网格外的留白里, 不遮挡蓝图)
+        float pvx = x + GRID_PAD * 0.5f + 2f, pvy = y + GRID_PAD * 0.5f + 2f;
+        Draw.color(Color.black, 0.55f);
+        Fill.rect(pvx, pvy, 32f, 32f);
+        Lines.stroke(1.5f, partsSelect != null ? accent : Color.darkGray);
+        Lines.rect(pvx - 17f, pvy - 17f, 34f, 34f);
         Draw.color();
         if(partsSelect != null){
-            Draw.rect(partsSelect.texRegion, x + 20f, y + 20f, 32f, 32f);
+            Draw.rect(partsSelect.texRegion, pvx, pvy, 26f, 26f);
             if(hover != null){
                 Draw.color(canPlace(partsSelect, hover.x, hover.y) ? Color.white : Color.red, 0.3f);
                 Draw.rect(partsSelect.texRegion, hover.x * CELL + gamx + partsSelect.tw * CELL / 2f, hover.y * CELL + gamy + partsSelect.th * CELL / 2f, partsSelect.tw * CELL, partsSelect.th * CELL);

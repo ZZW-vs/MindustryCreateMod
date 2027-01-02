@@ -27,6 +27,7 @@ import mindustry.world.meta.Stat;
 import zzw.content.blocks.units.ModularConstructorModule.ModularConstructorModuleInterface;
 import zzw.content.blocks.units.ModularConstructorPart.ModularConstructorPartBuild;
 import zzw.content.type.WorldUnitType;
+import zzw.content.units.anticheat.EndInfoPanel;
 import zzw.content.units.entities.WorldUnitEntity;
 // 适配: 以下 unity.* import 已移除 (UnityPal 用 Color.valueOf 替代, 其余同包)
 // import unity.graphics.*;
@@ -141,61 +142,79 @@ public class ModularConstructor extends Block{
     @Override
     public void setStats(){
         super.setStats();
-        
+
         // 按等级分组显示生产计划
         Seq<Seq<ModularConstructorPlan>> tierPlans = new Seq<>();
         for(int i = 0; i <= maxTier; i++){
             tierPlans.add(new Seq<ModularConstructorPlan>());
         }
-        
+
         for(ModularConstructorPlan plan : plans){
             if(plan.tier < tierPlans.size){
                 tierPlans.get(plan.tier).add(plan);
             }
         }
-        
-        stats.add(Stat.productionTime, table -> {
-            boolean firstTier = true;
-            for(int i = 0; i < tierPlans.size; i++){
-                Seq<ModularConstructorPlan> tierPlanList = tierPlans.get(i);
-                if(tierPlanList.size == 0) continue;
 
-                // 分级标题
-                table.row();
-                table.add("[accent]T" + (i + 1) + " 级生产 (" + tierPlanList.size + " 个单位):")
-                    .left().padTop(firstTier ? 2f : 8f);
-                firstTier = false;
+        stats.add(Stat.productionTime, root -> {
+            root.row();
+            root.table(Styles.black6, p -> {
+                p.margin(12f).left().defaults().left();
 
-                for(ModularConstructorPlan plan : tierPlanList){
-                    if(!plan.unit.unlockedNow()) continue;
+                // 标题条: 主题色竖条 + 面板名
+                p.table(h -> {
+                    h.left();
+                    h.image().color(buildColor).size(5f, 30f).padRight(9f);
+                    h.add(localizedName + " · 生产计划").color(buildColor).fontScale(1.15f).left();
+                }).padBottom(4f).row();
 
-                    // 单位行: 图标 + 名称 + 生产时间 (名称定宽, 时间纵向对齐)
-                    table.row();
-                    table.table(row -> {
-                        row.left();
-                        row.image(plan.unit.uiIcon).size(24f).padRight(6f).scaling(Scaling.fit);
-                        row.add(plan.unit.localizedName).color(Color.yellow.cpy().mul(0.8f)).width(150f).left();
-                        row.add("[" + formatTime(plan.time) + "]").color(Color.lightGray).left();
-                    }).padLeft(12f).padBottom(1f);
+                // 关键数值: 占地 / 等级上限 / 模块需求 / 单级加速
+                p.table(g -> {
+                    g.defaults().growX().uniformX().pad(3f);
+                    EndInfoPanel.tile(g, "占地", size + "×" + size, buildColor);
+                    EndInfoPanel.tile(g, "最高等级", "T" + (maxTier + 1), Pal.accent);
+                    EndInfoPanel.tile(g, "每级模块", moduleConnections + " 个", Pal.lightOrange);
+                    EndInfoPanel.tile(g, "单级加速", formatTime(efficiencyPerTier), Pal.heal);
+                }).padTop(6f).row();
 
-                    // 材料: 两列固定单元网格 (图标 18 + 数量定宽 34), 超长自动换行
-                    table.row();
-                    table.table(grid -> {
-                        grid.left();
-                        int n = 0;
-                        for(ItemStack stack : plan.requirements){
-                            if(n % 2 == 0) grid.row();
-                            grid.table(cell -> {
-                                cell.left();
-                                cell.image(stack.item.uiIcon).size(18f).padRight(3f).scaling(Scaling.fit);
-                                cell.add("[lightgray]" + stack.amount).minWidth(34f).left();
-                            }).width(80f).left().padBottom(1f);
-                            n++;
-                        }
-                    }).padLeft(34f).padBottom(6f);
+                for(int i = 0; i < tierPlans.size; i++){
+                    Seq<ModularConstructorPlan> tierPlanList = tierPlans.get(i);
+                    if(tierPlanList.isEmpty()) continue;
+
+                    EndInfoPanel.section(p, "T" + (i + 1) + " 级生产 (" + tierPlanList.size + " 个单位)");
+
+                    for(ModularConstructorPlan plan : tierPlanList){
+                        if(!plan.unit.unlockedNow()) continue;
+
+                        // 一行一个单位: 图标 / 名称 / 生产时间 / 材料网格 (材料 3 列自动换行)
+                        p.table(row -> {
+                            row.left();
+                            row.image(plan.unit.uiIcon).size(26f).padRight(8f).scaling(Scaling.fit);
+                            row.add(plan.unit.localizedName).color(Pal.accent).width(140f).left().ellipsis(true);
+                            row.add("[lightgray]" + formatTime(plan.time)).width(64f).left();
+                            row.table(costs -> {
+                                costs.left();
+                                int n = 0;
+                                for(ItemStack stack : plan.requirements){
+                                    if(n % 3 == 0) costs.row();
+                                    costs.table(cell -> {
+                                        cell.left();
+                                        cell.image(stack.item.uiIcon).size(18f).padRight(4f).scaling(Scaling.fit);
+                                        cell.add("[lightgray]" + stack.amount).width(46f).left();
+                                    }).width(80f).left().padBottom(1f);
+                                    n++;
+                                }
+                            }).left().growX();
+                        }).padLeft(12f).padBottom(4f).row();
+                    }
                 }
-            }
+            }).width(panelWidth()).pad(4f);
         });
+    }
+
+    /** 统计面板宽度: 跟随窗口收窄, 避免窄屏下横向溢出。 */
+    static float panelWidth(){
+        if(Vars.headless) return 520f;
+        return Math.min(540f, Core.graphics.getWidth() / arc.scene.ui.layout.Scl.scl() - 60f);
     }
     
     private String formatTime(float seconds) {

@@ -5,16 +5,20 @@ import arc.*;
 import arc.graphics.*;
 import arc.graphics.g2d.*;
 import arc.math.geom.*;
+import arc.scene.ui.layout.Scl;
 import arc.util.*;
 import mindustry.*;
 import mindustry.content.*;
 import mindustry.gen.*;
 import mindustry.graphics.*;
 import mindustry.type.*;
+import mindustry.ui.Styles;
 import mindustry.world.*;
+import mindustry.world.meta.Stat;
 // 适配: 显式导入内部类 (同包但内部类不会自动导入)
 import zzw.content.blocks.units.ModularConstructor.ModularConstructorBuild;
 import zzw.content.blocks.units.ModularConstructorModule.ModularConstructorModuleInterface;
+import zzw.content.units.anticheat.EndInfoPanel;
 // 适配: 以下 unity.* import 已移除
 // import unity.graphics.*;
 // import unity.world.blocks.units.ModularConstructor.*;
@@ -55,6 +59,69 @@ public class ModularConstructorPart extends Block{
         topRegion = Core.atlas.find(name + "-top");
         frontRegion = Core.atlas.find(name + "-front");
         backRegion = Core.atlas.find(name + "-back");
+    }
+
+    /**
+     * 信息面板: 卡片式说明 (与高级构造器的生产计划面板同版式)。
+     *
+     * <p>模块自身没有生产计划, 面板只讲清楚"怎么接 / 接多少 / 得到什么";
+     * 每级模块数与加速量从运行时对应的构造器读取, 数值变化时面板自动跟着变。</p>
+     */
+    @Override
+    public void setStats(){
+        super.setStats();
+        stats.add(Stat.abilities, root -> {
+            ModularConstructor cons = linkedConstructor(this);
+            int perTier = cons != null ? Math.max(cons.moduleConnections, 1) : 8;
+            float tierGain = cons != null ? cons.efficiencyPerTier : 60f;
+            float floorTime = cons != null ? cons.maxEfficiency : 120f;
+
+            root.row();
+            root.table(Styles.black6, p -> {
+                p.margin(12f).left().defaults().left();
+
+                p.table(h -> {
+                    h.left();
+                    h.image().color(effectColor).size(5f, 30f).padRight(9f);
+                    h.add(localizedName + " · 模块").color(effectColor).fontScale(1.15f).left();
+                }).padBottom(4f).row();
+
+                p.table(g -> {
+                    g.defaults().growX().uniformX().pad(3f);
+                    EndInfoPanel.tile(g, "占地", size + "×" + size, effectColor);
+                    EndInfoPanel.tile(g, "升级需求", perTier + " 个/级", Pal.accent);
+                    EndInfoPanel.tile(g, "单级加速", formatTime(tierGain), Pal.lightOrange);
+                    EndInfoPanel.tile(g, "加速下限", formatTime(floorTime), Pal.heal);
+                }).padTop(6f).row();
+
+                EndInfoPanel.section(p, "连接规则");
+                p.add("[lightgray]• 沿朝向首尾相接: 第 1 个模块贴住构造器侧面的模块位, 后续模块接在链尾\n"
+                    + "• 每 " + perTier + " 个模块提升构造器 1 级, 解锁下一级生产计划\n"
+                    + "• 每级让建造时间减少 " + formatTime(tierGain) + ", 最低 " + formatTime(floorTime) + "\n"
+                    + "• 断开链中任意一节, 其后的模块不再计入等级").wrap().row();
+            }).width(panelWidth()).pad(4f);
+        });
+    }
+
+    /** 找到把本模块当作挂件的构造器 (内容未加载完成时返回 null)。 */
+    static ModularConstructor linkedConstructor(Block module){
+        if(Vars.content == null) return null;
+        for(Block b : Vars.content.blocks()){
+            if(b instanceof ModularConstructor c && c.moduleBlock == module) return c;
+        }
+        return null;
+    }
+
+    /** 面板宽度: 跟随窗口收窄, 避免窄屏下横向溢出。 */
+    static float panelWidth(){
+        if(Vars.headless) return 520f;
+        return Math.min(520f, Core.graphics.getWidth() / Scl.scl() - 60f);
+    }
+
+    /** 面板时间文案 (秒 -> 分钟), 与高级构造器面板一致。 */
+    static String formatTime(float seconds){
+        if(seconds >= 60f) return (int)(seconds / 60f) + "分钟";
+        return (int)seconds + "秒";
     }
 
     // drawPlace 使用 Mindustry 默认行为，不额外覆盖
