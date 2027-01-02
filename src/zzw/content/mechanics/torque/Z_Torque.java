@@ -31,15 +31,16 @@ import zzw.content.mechanics.torque.blocks.distribution.DriveShaft;
 import zzw.content.mechanics.torque.blocks.distribution.InlineGearbox;
 import zzw.content.mechanics.torque.blocks.distribution.DriveBelt;
 import zzw.content.mechanics.torque.blocks.distribution.SimpleTransmission;
+import zzw.content.mechanics.torque.blocks.power.Chiller;
 import zzw.content.mechanics.torque.blocks.power.ElectricMotor;
 import zzw.content.mechanics.torque.blocks.power.FlyWheel;
 import zzw.content.mechanics.torque.blocks.power.HandCrank;
-import zzw.content.mechanics.torque.blocks.power.HeatRadiator;
 import zzw.content.mechanics.torque.blocks.power.InfiTorque;
 import zzw.content.mechanics.torque.blocks.power.SeebeckGenerator;
 import zzw.content.mechanics.torque.blocks.power.SteamPiston;
 import zzw.content.mechanics.torque.blocks.power.TorqueGenerator;
 import zzw.content.mechanics.torque.blocks.power.WaterTurbine;
+import zzw.content.mechanics.torque.blocks.power.WaterRadiator;
 import zzw.content.mechanics.torque.blocks.power.WindTurbine;
 import zzw.content.mechanics.torque.blocks.production.AugerDrill;
 import zzw.content.mechanics.torque.blocks.production.MechanicalExtractor;
@@ -99,8 +100,10 @@ public class Z_Torque{
     // ===== PU132 热力系统 =====
     /** 热管: 热量网络传输管道 */
     public static HeatPipe heatPipe;
-    /** 小型散热器: 热量网络耗散端 */
-    public static HeatRadiator smallRadiator;
+    /** 散热器: 热量网络耗散端 (1x1, 只能通水加快散热, 无主动制冷) */
+    public static WaterRadiator smallRadiator;
+    /** 制冷机器: 通电 + 冷却液的主动制冷端, 目标温度可调 */
+    public static Chiller chiller;
     /** 地热加热器: 热液地板产热 */
     public static ThermalHeater thermalHeater;
     /** 燃烧加热器: 焚烧可燃物产热 */
@@ -362,19 +365,33 @@ public class Z_Torque{
             addGraph(new GraphHeat(5f, 0.7f, 0.008f).setAccept(1, 1, 1, 1));
         }};
 
-        // small-radiator: 散热器 (PU160 HeatRadiator L553), 2x2, rotate
-        // GraphHeat(capacity 4.0, conductivity 0.15, radiativity 0.4), accept 左右两侧各 2 口
-        // 冷却液机制: 通水(8/秒) 散热更快, 最低降到 5℃; 通冷冻液(8/秒) 更快, 最低降到 -100℃
-        smallRadiator = new HeatRadiator("small-radiator"){{
+        // small-radiator: 散热器 (PU132 UnityBlocks L3018 原版 1x1), 不旋转, 四面可接热网
+        // GraphHeat(10f, 0.7f, 0.05f) accept(1,1,1,1)
+        // 冷却液: 只能通水 (6/秒) 加快散热 (0.05 → 0.15 W/K); 冷冻液被拒收
+        // 温度池恒为环境 20℃ → 只散热、不主动制冷, 因此效果必然弱于 chiller
+        smallRadiator = new WaterRadiator("small-radiator"){{
+            requirements(Category.power, with(Items.copper, 30, Z_Items.cupronickel, 20, Z_Items.nickel, 15));
+            health = 200;
+            solid = true;
+            waterRadiativity = 0.15f;   // 通水后的总热辐射率 (基础 0.05 × 3)
+            addGraph(new GraphHeat(10f, 0.7f, 0.05f).setAccept(1, 1, 1, 1));
+        }};
+
+        // chiller: 制冷机器 (原 small-radiator 改造), 2x2, rotate
+        // 断电/无冷却液 = 大型散热器 (0.25 W/K @20℃); 通电+水 = 最低 -10℃ (0.8 W/K);
+        // 通电+冷冻液 = 最低 -150℃ (1.6 W/K); 目标温度可调 (默认取当前可达最低温度)
+        // 热容量 4 → 6 + 冷却率下调 + 1 秒平滑, 温度变化比改造前更平缓
+        // 基础热辐射率取 0.25 = 被动散热率, 面板"热辐射率 250 W/K"即大型散热器档
+        chiller = new Chiller("chiller"){{
             requirements(Category.power, with(Z_Items.nickel, 30, Items.graphite, 30, Items.copper, 100, Z_Items.cupronickel, 30));
-            // ★ 用户调整: 尺寸 1x1 → 2x2 (对照 PU160 原版 YoungchaBlocks L555 size = 2)
             size = 2;
             health = 1100;
-            waterMinTemp = 278.15f;    // 5℃
-            cryoMinTemp = 173.15f;     // -100℃
-            waterRadiativityMul = 4f;  // 通水时的散热倍率
-            cryoRadiativityMul = 10f;  // 通冷冻液时的散热倍率
-            addGraph(new GraphHeat(4f, 0.15f, 0.4f).setAccept(0, 0, 1, 1, 0, 0, 1, 1));
+            passiveRadiativity = 0.25f;
+            waterRadiativity = 0.8f;
+            cryoRadiativity = 1.6f;
+            waterMinC = -10f;
+            cryoMinC = -150f;
+            addGraph(new GraphHeat(6f, 0.15f, 0.25f).setAccept(0, 0, 1, 1, 0, 0, 1, 1));
         }};
 
         // thermal-heater: 地热加热器, GraphHeat(40f, 0.6f, 0.004f) accept(1,1,0,0,0,0,0,0)

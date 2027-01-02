@@ -631,7 +631,9 @@ public class Z_TechTree{
         //   沙盒类 (无限热源/冷源/坩埚源) 不入树; 塞贝克发电机改挂原版热发电机 (用户指定)
         root(Z_Torque.thermalHeater, () -> {
             node(Z_Torque.heatPipe, () -> {
-                node(Z_Torque.smallRadiator);
+                node(Z_Torque.smallRadiator, () -> {
+                    node(Z_Torque.chiller);
+                });
             });
 
             node(Z_Torque.combustionHeater);

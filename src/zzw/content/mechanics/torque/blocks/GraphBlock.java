@@ -143,7 +143,7 @@ public class GraphBlock extends Block implements GraphBlockBase{
         @Override
         public void draw(){
             // PU132 原版 GraphBlock.draw(): preserveDraw 走原版绘制;
-            // 否则带热量图的方块画本体 + 热色叠加 (small-radiator / 热源等)
+            // 否则带热量图的方块画本体 + 热色叠加 (chiller / 热源等)
             if(preserveDraw){
                 super.draw();
             }else if(graphs.hasGraph(GraphType.heat)){

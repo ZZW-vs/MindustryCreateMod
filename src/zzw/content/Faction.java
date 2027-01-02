@@ -80,7 +80,7 @@ public enum Faction{
         "med-turret", "chopper", "auger-drill", "mechanical-extractor", "spore-farm",
         "mechanical-conveyor", "heat-pipe", "drive-shaft", "inline-gearbox", "shaft-router",
         "simple-transmission", "crucible", "holding-crucible", "crucible-pump", "casting-mold",
-        "spore-pyrolyser", "small-radiator", "thermal-heater", "combustion-heater",
+        "spore-pyrolyser", "small-radiator", "chiller", "thermal-heater", "combustion-heater",
         "solar-collector", "solar-reflector", "nickel-stator", "nickel-stator-large",
         "nickel-electromagnet", "electric-rotor-small", "electric-rotor", "hand-crank",
         "wind-turbine", "water-turbine", "electric-motor", "cupronickel-wall",
