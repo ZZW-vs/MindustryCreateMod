@@ -11,8 +11,14 @@
 | 大地与战场的互动 | 黑洞炮引力透镜 |
 | :---: | :---: |
 | ![大地协同作战](docs/images/battle.png) | ![黑洞炮](docs/images/blackhole.png) |
-| **对标原版的炮台火力** | **终焉单位信息面板** |
+| **终末与模块化炮台火力** | **终焉单位信息面板** |
 | ![炮台火力](docs/images/turrets.png) | ![信息面板](docs/images/panel.png) |
+
+## 更新日志
+
+- [2.5.0 更新日志](docs/CHANGELOG_2.5.0.md)
+- [2.4.0 更新日志](docs/CHANGELOG_2.4.0.md)
+- [2.3.0 更新日志](docs/CHANGELOG_2.3.0.md)
 
 ## 安装说明
 

@@ -472,9 +472,9 @@ public class UnityUnitType extends UnitType{
 
     /** 终焉单位评级名称 (按最大生命划分, 显示在描述头部与评级框)。 */
     public String endRankName(){
-        if(health >= 200_000f) return Core.bundle.get("end.rank.apex");
-        if(health >= 150_000f) return Core.bundle.get("end.rank.cataclysm");
-        if(health >= 100_000f) return Core.bundle.get("end.rank.calamity");
+        if(health >= 2_000_000f) return Core.bundle.get("end.rank.apex");
+        if(health >= 1_000_000f) return Core.bundle.get("end.rank.cataclysm");
+        if(health >= 300_000f) return Core.bundle.get("end.rank.calamity");
         return Core.bundle.get("end.rank.terminal");
     }
 

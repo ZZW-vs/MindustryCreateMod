@@ -352,11 +352,11 @@ public class WorldUnitEntity extends UnitEntity {
         // 纳米修复: 每秒修复甲板建筑 2% 与本体 60 点耐久
         if (!Vars.net.client() && (repairTimer += arc.util.Time.delta) >= 60f) {
             repairTimer = 0f;
-            if (damaged()) heal(25f);
+            if (damaged()) heal(60f);
             for (int i = 0; i < buildings.size; i++) {
                 Building b = buildings.get(i);
                 if (b.dead || !b.damaged()) continue;
-                b.heal(b.maxHealth * 0.005f);
+                b.heal(b.maxHealth * 0.02f);
                 if (!Vars.headless) {
                     mindustry.content.Fx.healBlockFull.at(
                         x + arc.math.Angles.trnsx(rotation - 90f, b.x - subCX(), b.y - subCY()),
