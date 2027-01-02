@@ -499,11 +499,6 @@ public class Z_TechTree{
         //endregion
         //region items
 
-        // ★ 铜板: 铜板厂产出; 铁/金系列为观赏性物品, 不入科技树
-        attach(Items.copper, () -> {
-            nodeProduce(Z_Items.Copper_Sheet);
-        });
-
         attach(Items.lead, () -> {
             nodeProduce(Z_Items.nickel, () -> {
                 // ★ 超级合金: 坩埚配方产出 (铜镍合金 + 电涌合金 + 焰金)

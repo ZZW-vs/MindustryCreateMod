@@ -16,6 +16,7 @@
 
 ## 更新日志
 
+- [2.5.1 更新日志](docs/CHANGELOG_2.5.1.md)
 - [2.5.0 更新日志](docs/CHANGELOG_2.5.0.md)
 - [2.4.0 更新日志](docs/CHANGELOG_2.4.0.md)
 - [2.3.0 更新日志](docs/CHANGELOG_2.3.0.md)
@@ -45,6 +46,7 @@
 | [郑zip（ZZW-vs）](https://github.com/ZZW-vs) | 模组作者 |
 | [sayed1145](https://github.com/sayed1145) | 贡献者 |
 | [Claude](https://claude.ai) | AI 协作开发 |
+| [Gemini](https://gemini.google.com) | AI 协作开发 |
 
 ## 许可证
 

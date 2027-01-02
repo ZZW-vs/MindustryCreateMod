@@ -55,7 +55,7 @@ public class DespondencyUnitType extends DesolationUnitType{
         health = 8750000f;  // 用户要求: 血量在原 1750 万基础上减半
         speed = 0.55f;  // 与 create-desolation 一致 (用户要求)
         drag = 0.16f;
-        armor = 200f;
+        armor = 100000f;  // 用户要求: 10 万
         hitSize = 217f;
         rotateSpeed = 0.5f;
 

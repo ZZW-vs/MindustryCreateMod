@@ -298,6 +298,7 @@ public class TestMod extends Mod{
 
         // ★ 科技树 (必须最后: 把全部 PU 内容挂到原版科技树, 引用所有内容类)
         // 研究制 (2026-10): 挂树内容需研究解锁; 扭矩/坩埚/经验系等未挂树内容兜底直接解锁
+        zzw.content.Z_EasterEggs.apply();
         Z_TechTree.load();
 
         // ★ 派系登记 (PU132 FactionMeta 移植): 必须最后 —— 遍历已注册的方块/单位,
