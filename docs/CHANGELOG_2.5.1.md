@@ -6,3 +6,17 @@
   - 压板机（铁/金/铜及大型）、南瓜钻机、应力源、传动箱、装饰齿轮、铜块/铁块及大型、南瓜/雕刻南瓜仅沙盒可建造。
   - 铜板从科技树移除；金属、金属板、南瓜种子、纸浆、营火没有正常产出来源。
   - 猴王从陆军工厂配方移除，沙盒单位生成器仍可召唤。
+
+## 讲解抽帧
+
+![scene1](images/v2.5.1/scene1.png)
+
+![scene2](images/v2.5.1/scene2.png)
+
+![scene3](images/v2.5.1/scene3.png)
+
+![scene4](images/v2.5.1/scene4.png)
+
+![scene5](images/v2.5.1/scene5.png)
+
+![scene6](images/v2.5.1/scene6.png)
