@@ -525,7 +525,7 @@ public class MonolithFx{
             }
 
             color(UnityPal.monolithLight, UnityPal.monolithDark, fin);
-            randLenVectors(e.id, 48, fin3 * 180f, (x, y) ->
+            randLenVectors(e.id, 28, fin3 * 180f, (x, y) ->
                 Fill.circle(e.x + x, e.y + y, 5f * fout)
             );
 

@@ -445,6 +445,12 @@ public class EndCheatState{
     }
 
     /** 已用复活次数。 */
+    /** 当前抗性带来的减伤比例 (0~1), 供信息面板显示。 */
+    public float resistReduction(){
+        float scl = ac != null ? ac.resistScl : 0.2f;
+        return 1f - 1f / (resist * scl + 1f);
+    }
+
     public int revivesUsed(){
         return revivesUsed;
     }

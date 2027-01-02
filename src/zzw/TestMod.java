@@ -68,6 +68,9 @@ public class TestMod extends Mod{
             zzw.content.optics.LightProcess.register();
         });
         
+        // ★ 原版对标平衡层: 必须等全部内容 init() 完成后执行
+        Events.on(EventType.ContentInitEvent.class, e -> zzw.content.Z_Balance.apply());
+
         blackHoleSFX = new zzw.content.graphics.BlackHoleSFX();
         Events.run(mindustry.game.EventType.Trigger.draw, () -> blackHoleSFX.render());
     }

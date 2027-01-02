@@ -53,6 +53,11 @@ public class BlackHoleSFX implements ApplicationListener {
         if(ShaderLib.blackHole == null) return;
         if(blackHoleQueue.isEmpty()) return;
 
+        // 剔除屏幕外 / 合并重叠 / 按强度取前 N 个; 一个都不可见时整个后处理跳过
+        prepare(ShaderLib.blackHole);
+        blackHoleQueue.clear();
+        if(ShaderLib.blackHole.holes.isEmpty()) return;
+
         // ★ 性能: 仅在窗口尺寸变化时重建帧缓冲 (原实现每帧 resize,
         //   会反复触发 GL 纹理重建); 尺寸不变时直接复用。
         int w = graphics.getWidth(), h = graphics.getHeight();
@@ -62,8 +67,6 @@ public class BlackHoleSFX implements ApplicationListener {
             lastHeight = h;
         }
 
-        ShaderLib.blackHole.holes.addAll(blackHoleQueue);
-
         draw(Layer.floor - 1f, () -> buffer.begin(Color.clear));
         // ★ 捕获范围: 一直捕获到 overlayUI 之前(119), 单位、子弹、激光、特效
         //   全部进入缓冲, blit 后再整体扭曲, 奇异点才能真正弯折周围空间(含光束本身)。
@@ -72,7 +75,46 @@ public class BlackHoleSFX implements ApplicationListener {
             buffer.blit(ShaderLib.blackHole);
             ShaderLib.blackHole.holes.clear();
         });
+    }
 
-        blackHoleQueue.clear();
+    /** 每帧复用的合并缓冲 (x, y, intensity, swirl)。 */
+    private final FloatSeq merged = new FloatSeq();
+
+    private void prepare(ShaderLib.BlackHoleShader shader){
+        merged.clear();
+        shader.holes.clear();
+        float[] q = blackHoleQueue.items;
+        arc.math.geom.Vec2 cam = arc.Core.camera.position;
+        float hw = arc.Core.camera.width / 2f, hh = arc.Core.camera.height / 2f;
+
+        outer:
+        for(int i = 0; i < blackHoleQueue.size; i += 4){
+            float x = q[i], y = q[i + 1], in = q[i + 2];
+            float reach = 9.1f + in * 20.8f;
+            if(in <= 0.02f || Math.abs(x - cam.x) > hw + reach || Math.abs(y - cam.y) > hh + reach) continue;
+            for(int j = 0; j < merged.size; j += 4){
+                float[] m = merged.items;
+                float dx = x - m[j], dy = y - m[j + 1], near = reach * 0.35f;
+                if(dx * dx + dy * dy < near * near){
+                    if(in > m[j + 2]){
+                        m[j] = x; m[j + 1] = y; m[j + 2] = in; m[j + 3] = q[i + 3];
+                    }
+                    continue outer;
+                }
+            }
+            merged.add(x, y, in, q[i + 3]);
+        }
+
+        // 选择排序取最强的 8 个 (数量很小)
+        float[] m = merged.items;
+        for(int n = 0; n < ShaderLib.BlackHoleShader.maxHoles / 4; n++){
+            int best = -1;
+            for(int j = 0; j < merged.size; j += 4){
+                if(m[j + 2] > 0f && (best < 0 || m[j + 2] > m[best + 2])) best = j;
+            }
+            if(best < 0) break;
+            shader.add(m[best], m[best + 1], m[best + 2], m[best + 3]);
+            m[best + 2] = 0f;
+        }
     }
 }

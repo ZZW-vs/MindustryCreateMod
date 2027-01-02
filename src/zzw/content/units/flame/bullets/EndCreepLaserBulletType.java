@@ -378,7 +378,7 @@ public class EndCreepLaserBulletType extends ContinuousBulletType implements Las
             }
             w2 *= 0.666f;
         }
-        for(int i = 0; i < 80; i++){
+        for(int i = 0; i < zzw.content.graphics.FxQuality.count(80); i++){
             float dur = rand.random(8f, 12f);
             float time = (b.time + rand.random(dur)) / dur;
             float f = time % 1f;

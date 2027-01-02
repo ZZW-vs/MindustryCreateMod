@@ -1076,7 +1076,10 @@ public class Z_Bullets {
             c.mul(1f / max);
             Draw.color(c);
 
-            for(int i = 0; i < 80; i++){
+            // 性能分级: 手机端 32 个, 桌面端 52 个; 画面缩得很小时再减半
+            int particles = mindustry.Vars.mobile ? 32 : 52;
+            if(mindustry.Vars.renderer.getDisplayScale() < 1.5f) particles /= 2;
+            for(int i = 0; i < particles; i++){
                 float dur = r.random(40f, 50f);
                 float time = (Time.time + r.random(dur));
                 float mtime = time % dur;

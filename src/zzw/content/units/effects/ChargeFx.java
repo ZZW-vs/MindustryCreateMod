@@ -301,7 +301,7 @@ public class ChargeFx{
             float fin4 = (e.time - 145f) / (e.lifetime - 145f);
             UnityDrawf.diamond(e.x, e.y, 17f * Interp.pow2Out.apply(Mathf.curve(fin4, 0f, 0.2f)), (160f + Mathf.absin(8f, 6f)) * Interp.pow2.apply(fin4), e.rotation + 90f);
         }
-        for(int i = 0; i < 35; i++){
+        for(int i = 0; i < zzw.content.graphics.FxQuality.count(35); i++){
             float d = r.random(10f, 30f);
             float timeOffset = r.random(d);
             int timeSeed = Mathf.floor((time + timeOffset) / d) + r.nextInt();

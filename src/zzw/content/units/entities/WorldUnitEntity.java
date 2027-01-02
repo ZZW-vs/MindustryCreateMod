@@ -107,6 +107,8 @@ public class WorldUnitEntity extends UnitEntity {
     /** 建筑物位置缓存 (update 前保存原始位置, update 后恢复) */
     public transient FloatSeq positions = new FloatSeq();
 
+    /** 交互系统计时 (见 {@link TerraSystems}) */
+    transient float slowTimer, fxTimer;
     /** 甲板纳米修复计时 */
     protected transient float repairTimer;
 
@@ -298,6 +300,8 @@ public class WorldUnitEntity extends UnitEntity {
                 }
             }
 
+            TerraSystems.focusFire(this);
+
             for (int i = 0; i < buildings.size; i++) {
                 Building b = buildings.get(i);
                 positions.add(b.x, b.y);
@@ -348,11 +352,11 @@ public class WorldUnitEntity extends UnitEntity {
         // 纳米修复: 每秒修复甲板建筑 2% 与本体 60 点耐久
         if (!Vars.net.client() && (repairTimer += arc.util.Time.delta) >= 60f) {
             repairTimer = 0f;
-            if (damaged()) heal(60f);
+            if (damaged()) heal(25f);
             for (int i = 0; i < buildings.size; i++) {
                 Building b = buildings.get(i);
                 if (b.dead || !b.damaged()) continue;
-                b.heal(b.maxHealth * 0.02f);
+                b.heal(b.maxHealth * 0.005f);
                 if (!Vars.headless) {
                     mindustry.content.Fx.healBlockFull.at(
                         x + arc.math.Angles.trnsx(rotation - 90f, b.x - subCX(), b.y - subCY()),
@@ -370,6 +374,9 @@ public class WorldUnitEntity extends UnitEntity {
         // ★ 接管 payload 出口弹射: 子世界上下文里地面单位永远过不了 UnitPayload.dump
         //   的 solidity/重叠检查 (详见 ejectStuckPayloads), 这里在主世界替它完成投放
         ejectStuckPayloads();
+
+        // 与友军 / 炮台 / 地形的交互与尾迹特效
+        TerraSystems.update(this);
 
         // ★ 平台携带: 延迟到帧末执行 (Core.app.post), 保证在携带单位自身 AI 更新之后再
         //   叠加朝向/位置 —— 否则单位 AI 的 faceTarget/faceMovement 会把 u.rotation 覆盖回

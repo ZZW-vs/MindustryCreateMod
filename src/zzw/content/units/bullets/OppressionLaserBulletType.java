@@ -262,7 +262,7 @@ public class OppressionLaserBulletType extends AntiCheatBulletTypeBase {
         float time = Time.time;
 
         Lines.stroke(3f);
-        for (int i = 0; i < 45; i++) {
+        for (int i = 0; i < zzw.content.graphics.FxQuality.count(45); i++) {
             float d = rand.random(14f, 22f);
             float timeOffset = rand.random(d);
             int timeSeed = Mathf.floor((time + timeOffset) / d) + rand.nextInt();
@@ -307,7 +307,7 @@ public class OppressionLaserBulletType extends AntiCheatBulletTypeBase {
         }
 
         // ===== 层5: 黑/红菱形粒子 (40个; 还原 PU132 原版数量) =====
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < zzw.content.graphics.FxQuality.count(40); i++) {
             boolean alt = i < 17;
             float as = alt ? 1f : 2.25f;
             float wid2 = alt ? width : width / 1.5f;

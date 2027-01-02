@@ -80,7 +80,7 @@ public class ShootEffect {
 
         // 阶段3: 75个粒子 (scarColor → darkGray 渐变, PU132 原版数量)
         rand.setSeed(e.id * 9999L);
-        for (int i = 0; i < 75; i++) {
+        for (int i = 0; i < zzw.content.graphics.FxQuality.count(75); i++) {
             float maxOff = 0.2f + rand.random(0.1f);
             float off = rand.nextFloat() * maxOff;
             float fin = Mathf.curve(e.fin(), off, (1f - maxOff) + off);

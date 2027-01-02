@@ -468,61 +468,20 @@ public class WorldUnitType extends UnityUnitType {
      * <p>★ 子世界炮台发射的子弹不在投影里绘制 —— 子弹生成时就在主世界坐标,
      * 由主管线 (Layer.bullet) 自然渲染, 位置天然正确。</p>
      */
-    private void drawThrusters(WorldUnitEntity w) {
-        float rot = w.rotation - 90f, hw = w.platW() / 2f + 19f, hh = w.platH() / 2f - 14f;
-        float power = 0.75f + Mathf.clamp(w.vel.len() / Math.max(speed, 0.01f)) * 0.6f;
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sy = -1; sy <= 1; sy += 2) {
-                float px = w.x + arc.math.Angles.trnsx(rot, sx * hw, sy * hh);
-                float py = w.y + arc.math.Angles.trnsy(rot, sx * hw, sy * hh);
-                float pulse = power * (1f + Mathf.absin(Time.time + sy * 20f, 5f, 0.14f));
-                Draw.color(0.14f, 0.16f, 0.2f, 1f);
-                arc.graphics.g2d.Fill.poly(px, py, 8, 12f, rot);
-                Draw.color(w.team.color, 0.3f);
-                arc.graphics.g2d.Fill.circle(px, py, 13f * pulse);
-                Draw.color(w.team.color);
-                arc.graphics.g2d.Fill.circle(px, py, 5.5f * pulse);
-                Draw.color(arc.graphics.Color.white);
-                arc.graphics.g2d.Fill.circle(px, py, 2.6f * pulse);
-                arc.graphics.g2d.Lines.stroke(1.6f, w.team.color);
-                arc.graphics.g2d.Lines.arc(px, py, 10f, 0.3f, Time.time * 4f * sx);
-                arc.graphics.g2d.Lines.arc(px, py, 10f, 0.3f, Time.time * 4f * sx + 180f);
-                mindustry.graphics.Drawf.light(px, py, 40f * pulse, w.team.color, 0.6f);
-            }
-        }
-        Draw.reset();
+    /** 舰体发光层 (load() 时取得)。 */
+    private arc.graphics.g2d.TextureRegion glowRegion;
+
+    @Override
+    public void load() {
+        super.load();
+        glowRegion = Core.atlas.find(name + "-glow");
     }
 
-    /** 甲板装甲边框: 四角护角 + 舰首箭头 + 流动航行灯 */
-    private void drawDeckFrame(WorldUnitEntity w) {
-        float rot = w.rotation - 90f, hw = w.platW() / 2f + 2f, hh = w.platH() / 2f + 2f;
-        float[][] c = {{-hw, -hh}, {hw, -hh}, {hw, hh}, {-hw, hh}};
-        float[][] p = new float[4][2];
-        for (int i = 0; i < 4; i++) {
-            p[i][0] = w.x + arc.math.Angles.trnsx(rot, c[i][0], c[i][1]);
-            p[i][1] = w.y + arc.math.Angles.trnsy(rot, c[i][0], c[i][1]);
-        }
-        for (int i = 0; i < 4; i++) {
-            float[] a = p[i], b = p[(i + 1) % 4];
-            arc.graphics.g2d.Lines.stroke(3.4f, arc.graphics.Color.valueOf("23262f"));
-            arc.graphics.g2d.Lines.line(a[0], a[1], b[0], b[1]);
-            arc.graphics.g2d.Lines.stroke(1.1f, w.team.color);
-            arc.graphics.g2d.Lines.line(a[0], a[1], b[0], b[1]);
-            float len = Mathf.dst(a[0], a[1], b[0], b[1]);
-            float ca = Math.min(14f / len, 0.4f);
-            arc.graphics.g2d.Lines.stroke(5f, mindustry.graphics.Pal.lightishGray);
-            arc.graphics.g2d.Lines.line(a[0], a[1], Mathf.lerp(a[0], b[0], ca), Mathf.lerp(a[1], b[1], ca));
-            arc.graphics.g2d.Lines.line(b[0], b[1], Mathf.lerp(b[0], a[0], ca), Mathf.lerp(b[1], a[1], ca));
-            for (int k = 0; k < 2; k++) {
-                float t = (Time.time / 140f + k * 0.5f) % 1f;
-                Draw.color(arc.graphics.Color.white);
-                arc.graphics.g2d.Fill.circle(Mathf.lerp(a[0], b[0], t), Mathf.lerp(a[1], b[1], t), 1.8f);
-            }
-        }
-        float nx = w.x + arc.math.Angles.trnsx(rot, 0f, hh + 9f), ny = w.y + arc.math.Angles.trnsy(rot, 0f, hh + 9f);
-        Draw.color(w.team.color);
-        mindustry.graphics.Drawf.tri(nx, ny, 16f, 12f, w.rotation);
-        Draw.reset();
+    /** 巨舰受击闪白减弱: 原版强度会让整个甲板在持续挨打时变成纯白。 */
+    @Override
+    public void applyColor(Unit unit) {
+        super.applyColor(unit);
+        if (unit.hitTime > 0f) Draw.mixcol(arc.graphics.Color.white, unit.hitTime * 0.18f);
     }
 
     @Override
@@ -535,8 +494,7 @@ public class WorldUnitType extends UnityUnitType {
 
         if (unit instanceof WorldUnitEntity w && w.platW() > 0f) {
             Draw.z(z + 0.0002f);
-            drawDeckFrame(w);
-            drawThrusters(w);
+            zzw.content.units.entities.TerraSystems.draw(w, glowRegion, speed);
             Draw.z(z);
         }
 

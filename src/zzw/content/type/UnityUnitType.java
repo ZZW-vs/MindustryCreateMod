@@ -459,17 +459,9 @@ public class UnityUnitType extends UnitType{
                 Core.bundle.get("soul.disabled"));
         }
 
-        // ★ End 复活机制: 独立成框显示次数与机制说明 (用户要求, 纯文本观感差)
-        int revives = Math.min(reviveLimit, zzw.content.units.anticheat.EndCheatVars.MAX_REVIVES);
-        if(revives > 0){
-            zzw.content.util.StatUtils.addEndInfoBox(stats, endReviveStat,
-                Core.bundle.format("end.revives", revives),
-                Core.bundle.get("end.revive.mechanic"));
-        }
-
-        // ★ End 阵营专属: 终焉评级 + 故障风协议行, 让面板更霸气
+        // ★ End 阵营专属面板: 属性卡片 / 防御协议 / 应对建议 / 武器表
         if(antiCheatType != null){
-            addEndClassStat(revives);
+            zzw.content.units.anticheat.EndInfoPanel.setStats(this, stats);
         }
 
         // ★ 非 End / 非灵魂的精英单位: 追加派系协议, 与终焉协议共用同一套面板语言
@@ -480,9 +472,9 @@ public class UnityUnitType extends UnitType{
 
     /** 终焉单位评级名称 (按最大生命划分, 显示在描述头部与评级框)。 */
     public String endRankName(){
-        if(health >= 2_000_000f) return Core.bundle.get("end.rank.apex");
-        if(health >= 1_000_000f) return Core.bundle.get("end.rank.cataclysm");
-        if(health >= 300_000f) return Core.bundle.get("end.rank.calamity");
+        if(health >= 200_000f) return Core.bundle.get("end.rank.apex");
+        if(health >= 150_000f) return Core.bundle.get("end.rank.cataclysm");
+        if(health >= 100_000f) return Core.bundle.get("end.rank.calamity");
         return Core.bundle.get("end.rank.terminal");
     }
 
@@ -500,21 +492,12 @@ public class UnityUnitType extends UnitType{
         return super.displayDescription();
     }
 
-    /** 追加终焉评级框: 故障风协议状态 + 威胁评级 + 复活协议。 */
-    private void addEndClassStat(int revives){
-        stats.add(endClassStat, table -> table.table(mindustry.ui.Styles.black3, b -> {
-            b.margin(8f, 12f, 8f, 12f).left();
-            b.add(new GlitchLabel(0.7f,
-                "[#ff5a5a]// 终焉协议: 在线 //[]",
-                "[#ffb347]// 目标: 存在性抹除 //[]",
-                "[#ff2b2b]// 威胁: 不可收容 //[]",
-                "[lightgray]// 信号: 稳定 //[]"
-            )).left();
-            b.row();
-            b.add("威胁评级 [scarlet]" + endRankName() + "[]    复活协议 [scarlet]"
-                    + (revives > 0 ? revives + " 次" : "无") + "[]")
-                .color(arc.graphics.Color.lightGray).left().padTop(4f);
-        }).growX().pad(4f));
+    @Override
+    public void display(Unit unit, arc.scene.ui.layout.Table table){
+        super.display(unit, table);
+        if(antiCheatType != null){
+            zzw.content.units.anticheat.EndInfoPanel.display(unit, this, table);
+        }
     }
 
     /** 追加派系协议框: 只给派系名上色, 其余保持浅灰, 避免整面泛色。 */

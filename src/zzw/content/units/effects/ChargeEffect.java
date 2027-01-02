@@ -191,7 +191,7 @@ public class ChargeEffect {
         }
 
         // ===== 阶段3: 35个方块粒子 (scarColor→black 渐变) =====
-        for (int i = 0; i < 35; i++) {
+        for (int i = 0; i < zzw.content.graphics.FxQuality.count(35); i++) {
             float d = r.random(10f, 30f);
             float timeOffset = r.random(d);
             int timeSeed = Mathf.floor((time + timeOffset) / d) + r.nextInt();

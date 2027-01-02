@@ -534,7 +534,7 @@ public class FlameFX{
         for(int k = 0; k < 6; k++){
             float cf = k / 5f;
             color(Tmp.c2, Pal.lightOrange, cf);
-            for(int i = 0; i < 40; i++){
+            for(int i = 0; i < zzw.content.graphics.FxQuality.count(40); i++){
                 float f = Mathf.curve(e.fin(), 0f, 1f - r.random(0.2f));
                 float len = r.random(size * scl * 0.75f) * pow5Out.apply(f) + r.random(size / 5f);
                 float ang = r.random(360f);
