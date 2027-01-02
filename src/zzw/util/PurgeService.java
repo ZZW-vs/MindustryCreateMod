@@ -791,6 +791,12 @@ public final class PurgeService{
         boolean changed = false;
         for(Field f : allFields(holder.getClass())){
             try{
+                // 单位类型是全局共享对象: 引擎声明的字段 (health 等) 绝不能清零,
+                // 否则该类型之后生成的单位血量全部变成 0。
+                String owner = f.getDeclaringClass().getName();
+                if(holder instanceof mindustry.type.UnitType
+                    && (owner.startsWith("mindustry.") || owner.startsWith("arc."))) continue;
+
                 Class<?> type = f.getType();
                 String n = f.getName().toLowerCase(java.util.Locale.ROOT);
                 boolean healthish = healthName.matcher(n).matches() && !n.contains("max");

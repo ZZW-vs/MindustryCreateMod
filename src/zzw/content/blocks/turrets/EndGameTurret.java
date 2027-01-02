@@ -265,6 +265,7 @@ public class EndGameTurret extends PowerTurret {
                 "[#ff5a5a]ERR// 目标存在性校验失败[]",
                 "[gray]// 0x7F3A 世界线收束中 //[]"
         )).left());
+        zzw.content.ui.PowerPanel.turretStats(this);
     }
 
     @Override
@@ -803,6 +804,10 @@ public class EndGameTurret extends PowerTurret {
 
             // 只有 "通电 + 有弹药" 时才跑基类逻辑 (索敌 / 装填 / 开火)
             if(canConsume()){
+                if(trueEff > 0.0001f && (sweepCounter += delta()) >= 10f){
+                    sweepCounter = 0f;
+                    sweepAll();
+                }
                 updateAntiBullets();
                 super.updateTile();
             }
@@ -976,6 +981,29 @@ public class EndGameTurret extends PowerTurret {
                 }
                 eyeSequenceB = (eyeSequenceB + 1) % 8;
             }
+        }
+
+        /** 全域清场计时器。 */
+        protected float sweepCounter;
+
+        /**
+         * 全域清场: 直接遍历实体组, 抹除射程内所有敌对单位。
+         * 不依赖索敌, 因此不可瞄准、无敌、隐形、蠕虫节段、自带复活的单位同样生效;
+         * 走 purgeNow, 不受每 tick 预算限制。
+         */
+        void sweepAll(){
+            if(!zzw.util.PurgeService.canMutate()) return;
+            arc.struct.Seq<Unit> found = new arc.struct.Seq<>();
+            Groups.unit.each(u -> {
+                if(u != null && u.team != team && Mathf.within(x, y, u.x, u.y, range + u.hitSize)) found.add(u);
+            });
+            for(int i = 0; i < found.size; i++){
+                Unit u = found.get(i);
+                if(i < maxBurstVapourizes) SpecialFx.endgameVapourize.at(u.x, u.y, angleTo(u), new Object[]{this, u});
+                if(i < maxBurstLasers) announceLaser(new Vec2(x, y), u, 1f);
+                zzw.util.PurgeService.purgeNow(u, this::registerSuppression);
+            }
+            if(found.size > 0) Z_Sounds.endgameSmallShoot.at(x, y);
         }
 
         /** PU132 updateEyesTargeting(): 失效剔除 + 威胁统计 + 每 15 帧轮转分配目标。 */

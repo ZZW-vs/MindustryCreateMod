@@ -15,6 +15,7 @@ import mindustry.gen.Icon;
 import mindustry.gen.Tex;
 import mindustry.gen.Unit;
 import mindustry.graphics.Pal;
+import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.ui.Bar;
 import mindustry.ui.Styles;
@@ -80,7 +81,7 @@ public final class EndInfoPanel{
     }
 
     /** 武器系统: 原版风格显示炮台贴图; 外观与数值都相同的武器 (含镜像) 合并为一行。 */
-    private static void weapons(Table p, UnityUnitType type){
+    public static void weapons(Table p, UnitType type){
         Seq<WeaponRow> rows = new Seq<>();
         for(Weapon w : type.weapons){
             if(w.bullet == null || w.noAttack) continue;
@@ -150,7 +151,7 @@ public final class EndInfoPanel{
         }
     }
 
-    private static void tile(Table g, String label, String value, Color color){
+    public static void tile(Table g, String label, String value, Color color){
         g.table(Styles.black3, c -> {
             c.margin(6f);
             c.add(value).color(color).fontScale(1.2f).row();
@@ -158,7 +159,7 @@ public final class EndInfoPanel{
         });
     }
 
-    private static void section(Table p, String title){
+    public static void section(Table p, String title){
         p.table(s -> {
             s.left();
             s.add(title).color(Pal.accent).left().padRight(8f);
@@ -252,7 +253,7 @@ public final class EndInfoPanel{
         }
     }
 
-    private static String compact(float v){
+    public static String compact(float v){
         if(v >= 10000f) return Strings.autoFixed(v / 10000f, 1) + "万";
         return Strings.autoFixed(v, 0);
     }

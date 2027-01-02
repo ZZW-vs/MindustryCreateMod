@@ -468,6 +468,7 @@ public class UnityUnitType extends UnitType{
         if(antiCheatType == null && maxSouls <= 0 && health >= 100_000f){
             addFactionClassStat();
         }
+        zzw.content.ui.PowerPanel.unitStats(this);
     }
 
     /** 终焉单位评级名称 (按最大生命划分, 显示在描述头部与评级框)。 */
@@ -497,6 +498,8 @@ public class UnityUnitType extends UnitType{
         super.display(unit, table);
         if(antiCheatType != null){
             zzw.content.units.anticheat.EndInfoPanel.display(unit, this, table);
+        }else{
+            zzw.content.ui.PowerPanel.display(unit, table);
         }
     }
 

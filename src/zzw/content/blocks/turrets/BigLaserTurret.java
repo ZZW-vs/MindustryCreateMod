@@ -14,6 +14,12 @@ import mindustry.world.draw.DrawTurret;
  * 参考: PU_V8 main/src/unity/world/blocks/defense/turrets/BigLaserTurret.java
  */
 public class BigLaserTurret extends BoostLaserTurret {
+    @Override
+    public void setStats(){
+        super.setStats();
+        zzw.content.ui.PowerPanel.turretStats(this);
+    }
+
 
     public BigLaserTurret(String name) {
         super(name);

@@ -115,6 +115,7 @@ public class ObjPowerTurret extends PowerTurret {
             "持续光束造成高额伤害",
             "覆盖中远距离",
             "攻击频率较高");
+        zzw.content.ui.PowerPanel.turretStats(this);
     }
 
     public class ObjPowerTurretBuild extends PowerTurretBuild {

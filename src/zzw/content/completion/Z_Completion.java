@@ -163,8 +163,9 @@ public class Z_Completion{
             craftTime = 100f;
             consumeItem(Items.coal, 9);
             outputItem = new ItemStack(Items.graphite, 8);
-            craftEffect = Fx.pulverizeMedium;
+            craftEffect = Fx.none;
             spinSpeed = 1.5f;
+            press = true;
             addGraph(new GraphTorqueConsume(60f, 8f, 0.7f, 0.05f, 0.3f).setAccept(0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0));
         }};
 
@@ -176,8 +177,9 @@ public class Z_Completion{
             craftTime = 30f;
             consumeItems(ItemStack.with(Items.coal, 1, Items.lead, 1, Items.sand, 1));
             outputItem = new ItemStack(Items.pyratite, 2);
-            craftEffect = Fx.pulverize;
+            craftEffect = Fx.none;
             spinSpeed = 5f;
+            mixer = true;
             addGraph(new GraphTorqueConsume(100f, 10f, 0.7f, 0.08f, 0.4f).setAccept(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0));
         }};
 

@@ -81,6 +81,11 @@ public class GraphFluxModule extends GraphModule<GraphFlux, GraphFluxModule, Flu
         return flux;
     }
 
+    /** 直接设定磁通 (可调定子) */
+    public void setFlux(float value){
+        flux = value;
+    }
+
     /** 按倍率调谐磁通 (Magnet 用电力满意度调用) */
     public void mulFlux(float mul){
         flux = mul * graph.baseFlux;

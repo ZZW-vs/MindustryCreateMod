@@ -60,6 +60,12 @@ import zzw.content.units.effects.UnityDrawf;
  * 参考: PU132 main/src/unity/world/blocks/defense/turrets/SupernovaTurret.java
  */
 public class SupernovaTurret extends SoulLaserTurret {
+    @Override
+    public void setStats(){
+        super.setStats();
+        zzw.content.ui.PowerPanel.turretStats(this);
+    }
+
     /** 充能速率: 原版 0.002f (8 秒充满 phase, 约 8.3 秒) */
     public float chargeWarmup = 0.002f;
     public float chargeCooldown = 0.01f;

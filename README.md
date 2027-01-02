@@ -47,6 +47,7 @@
 | [sayed1145](https://github.com/sayed1145) | 贡献者 |
 | [Claude](https://claude.ai) | AI 协作开发 |
 | [Gemini](https://gemini.google.com) | AI 协作开发 |
+| [Claude](https://claude.ai) | AI 协作开发 |
 
 ## 许可证
 

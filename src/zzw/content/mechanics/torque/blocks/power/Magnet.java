@@ -59,7 +59,10 @@ public class Magnet extends GraphBlock{
         @Override
         public void updatePost(){
             // 磁通范围内偏转子弹 (PU132 原版物理)
-            float f = flux().flux();
+            float raw = flux().flux();
+            if(raw <= 0f) return;
+            // 限制偏转半径, 避免超大磁力时遍历全图
+            final float f = Math.min(raw, 500f);
 
             Groups.bullet.intersect(x - f * 2f, y - f * 2f, f * 4f, f * 4f, bullet -> {
                 if(bullet.type == null) return;

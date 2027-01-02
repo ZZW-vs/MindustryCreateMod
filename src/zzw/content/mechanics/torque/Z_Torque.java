@@ -512,7 +512,7 @@ public class Z_Torque{
         }};
 
         // neodymium-stator: 钕定子 (沙盒, GraphFlux(250f))
-        neodymiumStator = new Magnet("neodymium-stator"){{
+        neodymiumStator = new zzw.content.mechanics.torque.blocks.power.AdjustableMagnet("neodymium-stator"){{
             requirements(Category.power, BuildVisibility.sandboxOnly, with());
             health = 400;
             addGraph(new GraphFlux(250f).setAccept(1, 0, 0, 0));

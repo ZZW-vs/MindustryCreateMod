@@ -96,6 +96,7 @@ public class LonginusTurret extends ItemTurret {
         stats.add(protocolStat, table -> table.add(new HueLabel(
                 "■ 因果锁定 · 一枪一结论 ■", 0.7f, 38f, 58f
         )).left());
+        zzw.content.ui.PowerPanel.turretStats(this);
     }
 
     /**

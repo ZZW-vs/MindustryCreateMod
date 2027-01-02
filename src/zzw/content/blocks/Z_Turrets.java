@@ -195,7 +195,7 @@ public class Z_Turrets {
     /**
      * 模块化炮台注册 (PU132 younggamExperimental ModularTurret)。
      *
-     * <p>蓝图 5x5 / 7x7 (奇数网格, 核心正居中), 零件表见 {@link ModularTurret#addDefaultParts()}。</p>
+     * <p>蓝图 3x3 / 5x5 (奇数网格, 核心正居中), 零件表见 {@link ModularTurret#addDefaultParts()}。</p>
      */
     public static void loadModular() {
         smallTurretBase = new ModularTurret("small-turret-base") {{
@@ -205,8 +205,8 @@ public class Z_Turrets {
             range = 152f;
             reload = 35f;
             rotateSpeed = 6.5f;
-            setGridW(5);
-            setGridH(5);
+            setGridW(3);
+            setGridH(3);
             addDefaultParts();
         }};
         medTurretBase = new ModularTurret("med-turret-base") {{
@@ -217,8 +217,9 @@ public class Z_Turrets {
             reload = 35f;
             rotateSpeed = 5f;
             shootSound = Sounds.shootArtillerySmall;
-            setGridW(7);
-            setGridH(7);
+            setGridW(5);
+            setGridH(5);
+            centerPortOnly = true;
             addDefaultParts();
         }};
     }

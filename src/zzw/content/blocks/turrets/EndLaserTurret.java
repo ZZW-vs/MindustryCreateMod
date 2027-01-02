@@ -163,6 +163,7 @@ public class EndLaserTurret extends PowerTurret {
         stats.add(protocolStat, table -> table.add(new HueLabel(
                 "■ 斩断模式 · 持续聚焦 ■", 1f, 8f, 45f
         )).left());
+        zzw.content.ui.PowerPanel.turretStats(this);
     }
 
     public class EndLaserTurretBuild extends PowerTurretBuild {

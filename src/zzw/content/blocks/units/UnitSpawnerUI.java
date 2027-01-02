@@ -18,6 +18,7 @@ import arc.struct.Seq;
 import arc.util.Scaling;
 import arc.util.Strings;
 import mindustry.Vars;
+import mindustry.core.UI;
 import mindustry.game.Team;
 import mindustry.gen.Icon;
 import mindustry.gen.Tex;
@@ -87,18 +88,7 @@ public final class UnitSpawnerUI{
         card.margin(10f);
         card.defaults().padBottom(6f);
 
-        // 当前单位 + 队伍 + 数量
-        Table head = new Table();
-        head.image(() -> build.unit().uiIcon).size(44f).padRight(10f);
-        Table headText = new Table();
-        headText.left();
-        Label name = headText.label(() -> "[accent]" + build.unit().localizedName).left().get();
-        name.setEllipsis(true);
-        Label sub = headText.label(() -> "[lightgray]" + build.spawnTeam().localized() + "  [accent]x" + build.batch)
-            .left().get();
-        sub.setEllipsis(true);
-        head.add(headText).growX().left();
-        card.add(head).growX().row();
+        card.add(unitHeader(build, 56f)).growX().row();
 
         // 快捷队伍色块
         Table teams = new Table();
@@ -109,7 +99,7 @@ public final class UnitSpawnerUI{
         card.add(teams).left().row();
 
         // 生成
-        TextButton spawn = card.button("", Styles.defaultt, build::requestSpawn).growX().height(48f).get();
+        TextButton spawn = card.button("", Styles.flatBordert, build::requestSpawn).growX().height(48f).get();
         int[] lastBatch = {-1};
         spawn.update(() -> {
             if(lastBatch[0] != build.batch){
@@ -121,9 +111,47 @@ public final class UnitSpawnerUI{
         card.row();
 
         // 完整配置
-        card.button(t("ui.spawner.open-config"), Styles.cleart, () -> openDialog(build)).growX().height(40f);
+        card.button(t("ui.spawner.open-config"), Styles.flatBordert, () -> openDialog(build)).growX().height(40f);
 
         table.add(card).width(width);
+    }
+
+    /** 顶部单位卡: 强调色条 + 大图标 + 名称/队伍 + 实时属性块。 */
+    private static Table unitHeader(UnitSpawner.UnitSpawnerBuild build, float icon){
+        Table box = new Table(Styles.black6);
+        box.margin(8f);
+        box.image().color(Pal.accent).width(5f).growY().padRight(8f);
+        Table info = new Table();
+        info.left();
+        info.table(top -> {
+            top.left();
+            top.table(Tex.pane, i -> i.image(() -> build.unit().uiIcon).size(icon).scaling(Scaling.fit)).padRight(10f);
+            top.table(txt -> {
+                txt.left();
+                Label name = txt.label(() -> "[accent]" + build.unit().localizedName).growX().left().get();
+                name.setFontScale(1.15f);
+                name.setEllipsis(true);
+                txt.row();
+                txt.label(() -> "[#" + build.spawnTeam().color + "]■ " + build.spawnTeam().localized()
+                    + "[]  [lightgray]× " + build.batch).left();
+            }).growX().left();
+        }).growX().row();
+        info.table(stats -> {
+            stats.defaults().growX().uniformX().pad(2f);
+            statTile(stats, t("ui.spawner.health"), Pal.health, () -> UI.formatAmount((long)build.unit().health));
+            statTile(stats, t("ui.spawner.armor"), Pal.accent, () -> Strings.autoFixed(build.unit().armor, 0));
+            statTile(stats, t("ui.spawner.dps"), Pal.lightOrange, () -> UI.formatAmount((long)FlameOutSFX.inst.getUnitDps(build.unit())));
+        }).growX().padTop(6f);
+        box.add(info).growX();
+        return box;
+    }
+
+    private static void statTile(Table parent, String label, arc.graphics.Color color, Prov<String> value){
+        parent.table(Styles.black3, c -> {
+            c.margin(4f);
+            c.label(() -> value.get()).color(color).row();
+            c.add(label).color(arc.graphics.Color.gray).fontScale(0.8f);
+        });
     }
 
     // ==================== 完整配置对话框 ====================
@@ -139,6 +167,7 @@ public final class UnitSpawnerUI{
 
         Table root = new Table();
         root.top();
+        root.add(unitHeader(build, 64f)).growX().padBottom(8f).row();
 
         Table main = new Table();
         main.top();
@@ -156,7 +185,7 @@ public final class UnitSpawnerUI{
             main.pane(Styles.smallPane, pane -> pane.add(side).top().growX())
                 .width(360f).growY().top().padLeft(8f);
         }else{
-            buildTabbed(main, build, width - 20f, height - 70f);
+            buildTabbed(main, build, width - 20f, height - 190f);
         }
 
         root.add(main).grow().row();
@@ -218,6 +247,7 @@ public final class UnitSpawnerUI{
                     && !unit.name.toLowerCase().contains(query)) continue;
 
                 ImageButton button = new ImageButton(new TextureRegionDrawable(unit.fullIcon), Styles.clearTogglei);
+                button.getImageCell().size(36f).scaling(Scaling.fit);
                 button.clicked(() -> {
                     button.setChecked(true);
                     build.configure(UnitSpawner.config(UnitSpawner.KIND_UNIT, unit.id));
@@ -501,6 +531,7 @@ public final class UnitSpawnerUI{
 
         Table root = new Table();
         root.top();
+        root.add(unitHeader(build, 64f)).growX().padBottom(8f).row();
 
         Table base = new Table();
         int i = 0;

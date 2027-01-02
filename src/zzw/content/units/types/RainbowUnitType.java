@@ -17,6 +17,12 @@ import mindustry.type.UnitType;
  * 参考: PU132 unity/type/RainbowUnitType.java
  */
 public class RainbowUnitType extends UnitType {
+    @Override
+    public void setStats(){
+        super.setStats();
+        zzw.content.ui.PowerPanel.unitStats(this);
+    }
+
     private static final Color tmpColor = new Color();
 
     public int segments = 6;
@@ -26,6 +32,12 @@ public class RainbowUnitType extends UnitType {
 
     public RainbowUnitType(String name) {
         super(name);
+    }
+
+    @Override
+    public void display(Unit unit, arc.scene.ui.layout.Table table) {
+        super.display(unit, table);
+        zzw.content.ui.PowerPanel.display(unit, table);
     }
 
     @Override

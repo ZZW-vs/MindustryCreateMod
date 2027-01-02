@@ -30,6 +30,12 @@ import zzw.util.WavefrontObject;
  * 参考: PU_V8 main/src/unity/world/blocks/defense/turrets/WavefrontTurret.java
  */
 public class WavefrontTurret extends PowerTurret {
+    @Override
+    public void setStats(){
+        super.setStats();
+        zzw.content.ui.PowerPanel.turretStats(this);
+    }
+
     public WavefrontObject object;
     public float objectRotationSpeed = 7f;
     public TextureRegion baseRegion;

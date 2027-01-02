@@ -17,7 +17,9 @@ import zzw.content.mechanics.torque.modules.GraphModules;
 public class TorqueCrafter extends GenericCrafter implements GraphBlockBase{
     protected final Graphs graphs = new Graphs();
     public float spinSpeed = 3f;
-    TextureRegion baseRegion, floorRegion, spinnerRegion, topRegion;
+    /** 压机: 压头往复冲压; 混合机: 双转子反向旋转, 外框在最上层 */
+    public boolean press, mixer;
+    TextureRegion base2Region, top2Region, baseRegion, floorRegion, spinnerRegion, topRegion;
 
     public TorqueCrafter(String name){
         super(name);
@@ -32,6 +34,8 @@ public class TorqueCrafter extends GenericCrafter implements GraphBlockBase{
         floorRegion = Core.atlas.find(name + "-floor");
         spinnerRegion = Core.atlas.find(name + "-spinner");
         topRegion = Core.atlas.find(name + "-top", Core.atlas.find(name + "-top1"));
+        base2Region = Core.atlas.find(name + "-base2", baseRegion);
+        top2Region = Core.atlas.find(name + "-top2", topRegion);
     }
 
     @Override
@@ -58,7 +62,7 @@ public class TorqueCrafter extends GenericCrafter implements GraphBlockBase{
 
     public class TorqueCrafterBuild extends GenericCrafterBuild implements GraphBuildBase{
         protected GraphModules gms;
-        float spin;
+        float spin, stroke;
 
         @Override
         public void created(){
@@ -72,6 +76,9 @@ public class TorqueCrafter extends GenericCrafter implements GraphBlockBase{
             efficiency *= Mathf.clamp(gms.efficiency(), 0f, 2f);
             super.updateTile();
             spin += Math.min(efficiency, 2f) * warmup * spinSpeed * Time.delta;
+            if(press){
+                stroke = (stroke + Math.min(efficiency, 2f) * warmup * Time.delta / 45f) % 1f;
+            }
             updatePre();
             gms.updateTile();
             updatePost();
@@ -80,6 +87,30 @@ public class TorqueCrafter extends GenericCrafter implements GraphBlockBase{
 
         @Override
         public void draw(){
+            if(mixer){
+                Draw.rect(floorRegion, x, y);
+                Draw.rect(spinnerRegion, x, y, spin);
+                Draw.rect(topRegion, x, y, -spin * 0.6f);
+                Draw.rect(baseRegion, x, y);
+                drawTeamTop();
+                return;
+            }
+            if(press){
+                boolean odd = (rotation & 1) == 1;
+                TextureRegion head = odd ? top2Region : topRegion;
+                // 前 75% 缓慢抬起, 后 25% 快速砸下
+                float lift = stroke < 0.75f ? arc.math.Interp.pow2Out.apply(stroke / 0.75f)
+                    : 1f - arc.math.Interp.pow3In.apply((stroke - 0.75f) / 0.25f);
+                Draw.rect(odd ? base2Region : baseRegion, x, y);
+                Draw.rect(spinnerRegion, x, y, spin * 3f);
+                float w = head.width * head.scl() * (1f + lift * 0.18f);
+                Draw.color(0f, 0f, 0f, 0.4f);
+                Draw.rect(head, x + lift * 2f, y - lift * 2f, w, w);
+                Draw.color();
+                Draw.rect(head, x, y + lift * 6f, w, w);
+                drawTeamTop();
+                return;
+            }
             Draw.rect(baseRegion, x, y);
             if(floorRegion.found()) Draw.rect(floorRegion, x, y);
             if(spinnerRegion.found()) Draw.rect(spinnerRegion, x, y, spin);

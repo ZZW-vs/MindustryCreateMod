@@ -5152,7 +5152,7 @@ public class Z_Units {
         // ═══════════════════════════════════════════════════════════
 
         // ===== discharge (T1, EMP弹) =====
-        discharge = new UnitType("discharge") {{
+        discharge = new zzw.content.ui.PanelUnitType("discharge") {{
             flying = true;
             lowAltitude = true;
             health = 120f;  // ★ 加强 (原 60): 对齐原版飞行 T1 血量曲线
@@ -5195,7 +5195,7 @@ public class Z_Units {
         }};
 
         // ===== pulse (T2, 充能EMP弹) =====
-        pulse = new UnitType("pulse") {{
+        pulse = new zzw.content.ui.PanelUnitType("pulse") {{
             flying = true;
             lowAltitude = true;
             health = 380f;  // ★ 低阶曲线: 340f → 380f
@@ -5241,7 +5241,7 @@ public class Z_Units {
         }};
 
         // ===== emission (T3, 双EMP发射器) =====
-        emission = new UnitType("emission") {{
+        emission = new zzw.content.ui.PanelUnitType("emission") {{
             flying = true;
             lowAltitude = true;
             health = 800f;  // ★ 低阶曲线: 680f → 800f
@@ -5320,7 +5320,7 @@ public class Z_Units {
         }};
 
         // ===== waveform (T4, 多联EMP+大型EMP) =====
-        waveform = new UnitType("waveform") {{
+        waveform = new zzw.content.ui.PanelUnitType("waveform") {{
             flying = true;
             lowAltitude = true;
             health = 6500f;  // ★ 低阶曲线: 4500f → 6500f
@@ -5432,7 +5432,7 @@ public class Z_Units {
         }};
 
         // ===== ultraviolet (T5, 终极EMP, 10座炮台+大型EMP) =====
-        ultraviolet = new UnitType("ultraviolet") {{
+        ultraviolet = new zzw.content.ui.PanelUnitType("ultraviolet") {{
             flying = true;
             lowAltitude = true;
             health = 16000f;  // ★ 低阶曲线: 12000f → 16000f, 作为 EMP 线顶点

@@ -169,13 +169,15 @@ public class ModularTurret extends Turret implements GraphBlockBase{
      * 零件会被压成一片色块。2.1 倍让每格约 5.6~6.3 单位, 与贴图本身接近等大,
      * 轮廓和接缝才看得清。</p>
      */
-    public float assemblyScale = 2.15f;
+    public float assemblyScale = 1.45f;
     /** 额定转速换算: 额定转速 (r/s) = 零件 shaftSpd 之和 / 该值 (rgbase 的 25 → 2 r/s, 与旧版手感一致) */
     public float shaftSpdToRps = 12.5f;
     /** 转速达到额定时提供的装填加成上限 */
     public float torqueReloadBonus = 0.75f;
     /** 扭矩端口所在的本地侧面: 2 = 炮口反方向 (塔体背面), 端口注册/放置提示/运行时标记共用 */
-    public int portSide = 2;
+    public int portSide = 0;
+    /** 只开放端口面正中间的一格 */
+    public boolean centerPortOnly;
 
     public ModularTurret(String name){
         super(name);
@@ -322,7 +324,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         for(int i = 0; i < config.length; i++) config[i].id = i;
         PartInfo.preCalcConnection(config);
 
-        // 接入扭矩网络: 端口开在塔体背面 (本地 side 2), 与炮口相对, 传动轴从后方驱动炮塔。
+        // 接入扭矩网络: 端口开在放置朝向一侧 (本地 side 0)。
         // ★ 端口面由"放置朝向"决定 (baseDir), 不再随瞄准角转动 ——
         //   这正是过去"端口面反了 / 接了转速没用"的根因: Building.rotation 会被 TurretBuild 同步成瞄准角。
         // accept[i] 是网络槽位号, 0 表示该端口不参与传动网络。
@@ -330,7 +332,9 @@ public class ModularTurret extends Turret implements GraphBlockBase{
         //   留空会让炮塔在建造完成/读档/复制时抛 NPE。
         int[] ports = new int[size * 4];
         int side = Mathf.clamp(portSide, 0, 3);
-        for(int i = side * size; i < (side + 1) * size; i++) ports[i] = 1;
+        for(int i = side * size; i < (side + 1) * size; i++){
+            if(!centerPortOnly || i - side * size == size / 2) ports[i] = 1;
+        }
         addGraph(new GraphTorque(0.1f, 10f).setAccept(ports));
     }
 
@@ -351,8 +355,9 @@ public class ModularTurret extends Turret implements GraphBlockBase{
 
         // 端口面: 沿该面画一条线段
         Lines.stroke(2.5f, color);
-        Lines.line(cx + dx * half - dy * half, cy + dy * half - dx * half,
-            cx + dx * half + dy * half, cy + dy * half + dx * half);
+        float span = centerPortOnly ? tilesize * 0.5f : half;
+        Lines.line(cx + dx * half - dy * span, cy + dy * half - dx * span,
+            cx + dx * half + dy * span, cy + dy * half + dx * span);
         // 箭头从面外指向塔体, 表示"从这一面输入转速"
         Drawf.arrow(cx + dx * (half + 6f), cy + dy * (half + 6f), cx, cy, 6f, 4.5f, color);
         Draw.color();
@@ -374,7 +379,7 @@ public class ModularTurret extends Turret implements GraphBlockBase{
             table.row().left();
             table.add("[accent]" + PartInfo.text("stat.modular.torque", "转速输入")).left();
             table.row().left();
-            table.add("[lightgray]" + PartInfo.text("stat.modular.torquepart", "接口面: 塔体背面 (随放置朝向, 放置时有箭头标记)"))
+            table.add("[lightgray]" + PartInfo.text("stat.modular.torquepart", "接口面: 放置朝向一侧 (放置时有箭头标记)"))
                 .width(320f).wrap().left();
             table.row().left();
             table.add("[lightgray]" + PartInfo.text("stat.modular.torquerated",

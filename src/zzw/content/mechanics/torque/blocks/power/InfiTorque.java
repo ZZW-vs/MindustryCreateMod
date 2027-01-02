@@ -23,17 +23,25 @@ import zzw.content.mechanics.torque.modules.GraphTorqueModule;
  * 故 目标内部速度 = 目标 rps × 6。
  */
 public class InfiTorque extends TorqueGenerator{
+    /** 放下时的默认锁定转速与上限 (r) */
+    public static final float defaultRps = 128f, maxRps = 99999f;
+
+    static float clampRps(float v){
+        if(Float.isNaN(v) || v < 0f) return defaultRps;
+        return Math.min(v, maxRps);
+    }
+
     public InfiTorque(String name){
         super(name);
 
         // 允许点击方块打开配置界面, 接收 Float 类型的转速配置
         configurable = true;
-        config(Float.class, (InfiTorqueBuild build, Float value) -> build.targetRps = value);
+        config(Float.class, (InfiTorqueBuild build, Float value) -> build.targetRps = clampRps(value));
     }
 
     public class InfiTorqueBuild extends TorqueGeneratorBuild{
         /** 目标转速 (rps); <= 0 表示不限制, 一直加速 */
-        public float targetRps = -1f;
+        public float targetRps = defaultRps;
 
         @Override
         protected float generateTorque(){
@@ -49,7 +57,7 @@ public class InfiTorque extends TorqueGenerator{
             }
 
             // 面板显示 rps = lastVelocity / 6, 故 目标内部速度 = 目标 rps × 6; 未设置时为负 → 不限制
-            float target = targetRps > 0f ? targetRps * 6f : -1f;
+            float target = targetRps * 6f;
 
             // 把目标写入扭矩图, 积分后立即钳制 (无限力矩下仅靠断力无法压住转速)
             tGraph.setSpeedLimit(target);
@@ -64,28 +72,31 @@ public class InfiTorque extends TorqueGenerator{
             TextField field = table.field("", text -> {}).width(120f).get();
             field.setMessageText("转速 (rps)");
             // 回填当前配置
-            field.setText(targetRps > 0f ? trim(targetRps) : "");
+            field.setText(trim(targetRps));
+            field.setMaxLength(8);
 
             table.button("确定", () -> {
                 String s = field.getText().trim();
-                float v = -1f;
+                float v = defaultRps;
                 if(!s.isEmpty()){
                     try{
                         v = Float.parseFloat(s);
                     }catch(NumberFormatException ignored){
-                        v = -1f;
+                        v = defaultRps;
                     }
                 }
+                v = clampRps(v);
+                field.setText(trim(v));
                 configure(v);
             }).size(64f, 34f).padLeft(4f);
 
-            table.button("清除", () -> {
-                field.clearText();
-                configure(-1f);
+            table.button("默认", () -> {
+                field.setText(trim(defaultRps));
+                configure(defaultRps);
             }).size(64f, 34f).padLeft(4f);
 
             table.row();
-            table.label(() -> targetRps > 0f ? "目标: " + trim(targetRps) + " rps" : "无限加速")
+            table.label(() -> "目标: " + trim(targetRps) + " r  (上限 99999)")
                 .padTop(4f).color(arc.graphics.Color.lightGray);
         }
 
@@ -97,7 +108,7 @@ public class InfiTorque extends TorqueGenerator{
         @Override
         public void configured(mindustry.gen.Unit builder, Object value){
             if(value instanceof Float f){
-                targetRps = f;
+                targetRps = clampRps(f);
             }
         }
 
@@ -115,7 +126,7 @@ public class InfiTorque extends TorqueGenerator{
         @Override
         public void read(Reads read, byte revision){
             super.read(read, revision);
-            targetRps = read.f();
+            targetRps = clampRps(read.f());
         }
     }
 }
