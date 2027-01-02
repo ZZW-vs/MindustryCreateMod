@@ -15,9 +15,15 @@ import zzw.content.mechanics.torque.meta.*;
 //_RotPowerPropsCommon
 public class GraphTorqueModule<T extends GraphTorque> extends GraphModule<T, GraphTorqueModule<T>, TorqueGraph<T>>{
     static final Color[] pals = new Color[]{Pal.accent, Pal.redSpark, Pal.plasticSmoke, Pal.lancerLaser};
+    /** 面板转速的采样间隔 (秒) */
+    public static final float displaySampleInterval = 0.25f;
     public float force, inertia;
     final IntFloatMap rots = new IntFloatMap(4);//propsList
     float friction;
+    /** 面板显示用的转速 (内部速度单位, 面板 rps = 该值 / 6), 按固定间隔采样取均值, 不参与实际转速计算 */
+    float shownVelocity;
+    float sampleTimer, sampleSum;
+    int sampleFrames;
 
     @Override
     void applySaveState(TorqueGraph<T> graph, int index){
@@ -35,6 +41,20 @@ public class GraphTorqueModule<T extends GraphTorque> extends GraphModule<T, Gra
         // 防呆: 累计转角一旦被 NaN 污染就再也回不来, 这里兜底为 0
         if(!Float.isFinite(rot)) rot = 0f;
         rots.put(index, rot);
+
+        // 面板读数: 每帧刷新会让数字乱跳 (转速本身在目标附近抖动), 这里按固定间隔采样取窗口均值,
+        // 使信息面板显示稳定可读; 只影响显示, 不改变 graph.lastVelocity 与任何实际转速逻辑
+        if(!multi && index == 0){
+            sampleTimer += Time.delta;
+            sampleSum += graph.lastVelocity;
+            sampleFrames++;
+            if(sampleTimer >= displaySampleInterval && sampleFrames > 0){
+                shownVelocity = sampleSum / sampleFrames;
+                sampleTimer = 0f;
+                sampleSum = 0f;
+                sampleFrames = 0;
+            }
+        }
     }
 
     @Override
@@ -49,8 +69,13 @@ public class GraphTorqueModule<T extends GraphTorque> extends GraphModule<T, Gra
         table.table(sub -> {
             sub.clearChildren();
             sub.left();
-            sub.label(() -> Strings.fixed(net.lastVelocity / 6f, 2) + "r" + ps).color(Color.lightGray);
+            sub.label(() -> Strings.fixed(shownVelocity / 6f, 2) + "r" + ps).color(Color.lightGray);
         }).left();
+    }
+
+    /** 面板稳定显示用的转速 (内部速度单位, rps = 该值 / 6); 供具体方块展示"实际转速" */
+    public float displayVelocity(){
+        return shownVelocity;
     }
 
     @Override
