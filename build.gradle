@@ -104,6 +104,8 @@ jar{
 
     from("assets/"){
         include "**"
+        // 原始模型素材不进 jar, 游戏只读 assets/mmd 里的转换结果
+        exclude "blander/**"
     }
 }
 

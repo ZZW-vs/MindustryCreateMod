@@ -55,6 +55,9 @@ import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import zzw.content.units.entities.WorldUnitEntity;
 import zzw.ui.SubConfigFragment;
 import zzw.ui.SubInventoryFragment;
+import mindustry.world.blocks.units.RepairTurret.RepairPointBuild;
+import mindustry.world.blocks.defense.turrets.TractorBeamTurret.TractorBeamBuild;
+import mindustry.world.blocks.defense.BuildTurret.BuildTurretBuild;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -484,6 +487,13 @@ public class WorldUnitType extends UnityUnitType {
         if (unit.hitTime > 0f) Draw.mixcol(arc.graphics.Color.white, unit.hitTime * 0.18f);
     }
 
+    private static final Vec2 subVec = new Vec2();
+
+    /** 主世界坐标 → 子世界坐标 */
+    private static Vec2 toSub(WorldUnitEntity w, float wx, float wy) {
+        return subVec.set(wx - w.x, wy - w.y).rotate(-(w.rotation - 90f)).add(w.subCX(), w.subCY());
+    }
+
     @Override
     public void drawBody(Unit unit) {
         float z = Draw.z();
@@ -604,7 +614,36 @@ public class WorldUnitType extends UnityUnitType {
                             .rotate(-(w.rotation - 90f)).add(w.subCX(), w.subCY());
                     }
 
+                    // 修复/牵引/建造类方块的光束终点是主世界里的单位, 绘制时临时换算到子世界
+                    Unit beamTarget = b instanceof RepairPointBuild rp ? rp.target
+                        : b instanceof TractorBeamBuild tb ? tb.target
+                        : b instanceof BuildTurretBuild bt ? bt.following : null;
+                    float ux = 0f, uy = 0f, urot = 0f, lx = 0f, ly = 0f, rpRot = 0f;
+                    if (beamTarget != null) {
+                        ux = beamTarget.x; uy = beamTarget.y; urot = beamTarget.rotation;
+                        Vec2 local = toSub(w, ux, uy);
+                        beamTarget.x = local.x; beamTarget.y = local.y;
+                        beamTarget.rotation = urot - r;
+                    }
+                    if (b instanceof RepairPointBuild rp) {
+                        rpRot = rp.rotation;
+                        rp.rotation -= r;
+                    }
+                    if (b instanceof TractorBeamBuild tb) {
+                        lx = tb.lastX; ly = tb.lastY;
+                        Vec2 local = toSub(w, lx, ly);
+                        tb.lastX = local.x; tb.lastY = local.y;
+                    }
+
                     b.draw();
+
+                    if (beamTarget != null) {
+                        beamTarget.x = ux; beamTarget.y = uy; beamTarget.rotation = urot;
+                    }
+                    if (b instanceof RepairPointBuild rp) rp.rotation = rpRot;
+                    if (b instanceof TractorBeamBuild tb) {
+                        tb.lastX = lx; tb.lastY = ly;
+                    }
 
                     if (isTurret) {
                         ((TurretBuild) b).targetPos.set(aimX, aimY);
@@ -1295,6 +1334,21 @@ public class WorldUnitType extends UnityUnitType {
                     //   建造/拆除权限全部与附生状态绑定, 防止远处遥控开启建造模式)
                     if (coreOwner == Vars.player.unit()) {
                         showBuildModePrompt(coreOwner);
+                    } else if (coreOwner.team == Vars.player.team() && !Vars.control.input.commandMode
+                        && !Core.input.keyDown(Binding.control)) {
+                        // 未操控时点击大地核心 → 收起变回方块
+                        WorldUnitEntity target = coreOwner;
+                        Core.app.post(() -> {
+                            if (!target.isAdded() || target.isPlayer()) return;
+                            if (target.deploy()) {
+                                subConfig.forceHide();
+                                subInv.hide();
+                                hoveredSubBuild = null;
+                                Vars.ui.showInfoFade("大地核心已收起");
+                            } else {
+                                Vars.ui.showInfoFade("下方空间不足或不可放置，无法收起");
+                            }
+                        });
                     }
                     return;
                 }

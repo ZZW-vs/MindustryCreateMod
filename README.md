@@ -16,6 +16,8 @@
 
 ## 更新日志
 
+- [2.7.0 更新日志](docs/CHANGELOG_2.7.0.md)
+- [2.6.0 更新日志](docs/CHANGELOG_2.6.0.md)
 - [2.5.1 更新日志](docs/CHANGELOG_2.5.1.md)
 - [2.5.0 更新日志](docs/CHANGELOG_2.5.0.md)
 - [2.4.0 更新日志](docs/CHANGELOG_2.4.0.md)

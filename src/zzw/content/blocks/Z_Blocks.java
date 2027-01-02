@@ -79,9 +79,9 @@ public class Z_Blocks {
     // ===== 3D 模型展示方块 =====
     public static Block flywheelDisplay;
     public static Block wavefrontDisplay;
-//    public static Block mmdDisplay;
+    public static Block mmdDisplay;
     // ===== 2D图片展示方块 =====  (废弃)
-    //public static Block imageDisplay;
+    public static Block imageDisplay;
 
     // ===== PU_V8 移植: 墙体 =====
     // dark-wall (umbrium 暗色墙)
@@ -224,18 +224,9 @@ public class Z_Blocks {
         // 实际上我们只注册一个 "universal-display"
         wavefrontDisplay = flywheelDisplay;
 
-        // MMD 模型专用展示台: 直接渲染 PMX 文件, 专用渲染设置
-//        mmdDisplay = new MmdDisplayBlock("mmd-display") {{
-//            requirements(Category.effect, ItemStack.with(Items.copper, 50, Items.lead, 30, Items.silicon, 20), true);
-//            health = 800;
-//            buildVisibility = BuildVisibility.shown;
-//        }};
-        //2D图片展示台: 支持6张内置图片的展示，丰富的参数调节 (废弃但保留图片)
-        //imageDisplay = new ImageDisplayBlock("image-display") {{
-        //   requirements(Category.effect, ItemStack.with(Items.copper, 80, Items.lead, 50, Items.graphite, 30), true);
-        //    health = 600;
-        //    buildVisibility = BuildVisibility.shown;
-        //}};
+        mmdDisplay = new zzw.content.blocks.display.MmdDisplayBlock("mmd-display");
+        imageDisplay = new zzw.content.blocks.display.ImageDisplayBlock("image-display");
+
     }
 
     // ===== PU_V8 移植: 墙体 (简化版, 用 vanilla Wall 或 LimitWall) =====
@@ -555,7 +546,69 @@ public class Z_Blocks {
                 //   弧光 deviation (48000 血, T6 advance 飞行) → 4 级 (略低于 opticaecus 的 60000 档);
                 //   T7 异象 anomaly 由 recursive-reconstructor 从 deviation 升级
                 new ModularConstructorPlan(Z_Units.deviation, 900f, 3,
-                    ItemStack.with(Items.copper, 2400, Items.lead, 1700, Items.silicon, 3400, Items.metaglass, 850, Items.plastanium, 850, Items.surgeAlloy, 650, Items.phaseFabric, 480, Items.graphite, 1150, Items.thorium, 1450, Z_Items.uranium, 230))
+                    ItemStack.with(Items.copper, 2400, Items.lead, 1700, Items.silicon, 3400, Items.metaglass, 850, Items.plastanium, 850, Items.surgeAlloy, 650, Items.phaseFabric, 480, Items.graphite, 1150, Items.thorium, 1450, Z_Items.uranium, 230)),
+
+                // 扩充配方 (追加在末尾, 保证旧存档的计划序号不变)
+                new ModularConstructorPlan(UnitTypes.bryde, 120f, 0,
+                    ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 250, Items.metaglass, 50, Items.graphite, 100)),
+                new ModularConstructorPlan(UnitTypes.precept, 120f, 0,
+                    ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 250, Items.metaglass, 50, Items.graphite, 100)),
+                new ModularConstructorPlan(UnitTypes.anthicus, 120f, 0,
+                    ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 250, Items.metaglass, 50, Items.graphite, 100)),
+                new ModularConstructorPlan(UnitTypes.obviate, 120f, 0,
+                    ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 250, Items.metaglass, 50, Items.graphite, 100)),
+                new ModularConstructorPlan(Z_Units.caelifera, 120f, 0,
+                    ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 250, Items.metaglass, 50, Items.graphite, 100)),
+                new ModularConstructorPlan(Z_MonolithUnits.pedestal, 120f, 0,
+                    ItemStack.with(Items.copper, 200, Items.lead, 100, Items.silicon, 250, Items.metaglass, 50, Items.graphite, 100)),
+                new ModularConstructorPlan(UnitTypes.scepter, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(UnitTypes.vela, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(UnitTypes.arkyid, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(UnitTypes.antumbra, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(UnitTypes.quad, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(Z_ScarUnits.ryzer, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(Z_Units.schistocerca, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(Z_MonolithUnits.pylon, 180f, 1,
+                    ItemStack.with(Items.silicon, 600, Items.titanium, 350, Items.metaglass, 150, Items.graphite, 200, Items.thorium, 120)),
+                new ModularConstructorPlan(UnitTypes.vanquish, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(UnitTypes.tecta, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(UnitTypes.disrupt, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(UnitTypes.sei, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(Z_ScarUnits.zena, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(Z_ScarUnits.vortex, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(Z_Units.vespula, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(Z_MonolithUnits.monument, 300f, 2,
+                    ItemStack.with(Items.silicon, 1200, Items.titanium, 600, Items.metaglass, 250, Items.plastanium, 250, Items.thorium, 400, Items.surgeAlloy, 80)),
+                new ModularConstructorPlan(UnitTypes.reign, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.corvus, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.toxopid, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.eclipse, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.oct, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.omura, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.conquer, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400)),
+                new ModularConstructorPlan(UnitTypes.collaris, 900f, 3,
+                    ItemStack.with(Items.silicon, 3000, Items.lead, 1800, Items.metaglass, 800, Items.plastanium, 800, Items.surgeAlloy, 600, Items.phaseFabric, 450, Items.graphite, 1100, Items.thorium, 1400))
             );
 
             consumePower(13f);

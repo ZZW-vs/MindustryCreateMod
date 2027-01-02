@@ -17,6 +17,10 @@ import mindustry.graphics.Layer;
 import mindustry.type.Item;
 import mindustry.ui.Styles;
 import mindustry.world.Block;
+import mindustry.world.blocks.storage.CoreBlock.CoreBuild;
+import mindustry.world.modules.ItemModule;
+import mindustry.world.meta.Stat;
+import mindustry.world.meta.StatUnit;
 import zzw.content.type.WorldUnitType;
 import zzw.content.units.entities.WorldUnitEntity;
 
@@ -37,6 +41,15 @@ public class TerraCore extends Block {
     /** 召唤的单位类型 (由 Z_Blocks.load() 设置) */
     public WorldUnitType type;
 
+    /** 单位化后向子世界电网输出的电力 (每秒) */
+    public float unitPower = 5000f;
+
+    @Override
+    public void setStats() {
+        super.setStats();
+        stats.add(Stat.basePowerGeneration, unitPower, StatUnit.powerSecond);
+    }
+
     public TerraCore(String name) {
         super(name);
         update = true;
@@ -44,6 +57,9 @@ public class TerraCore extends Block {
         hasItems = true;
         itemCapacity = 150;
         separateItemCapacity = true;
+        hasPower = true;
+        outputsPower = true;
+        consumesPower = false;
     }
 
     public class TerraCoreBuild extends Building {
@@ -51,6 +67,48 @@ public class TerraCore extends Block {
         WorldUnitEntity unit;
         /** 读档时待绑定的单位 id (建筑先于单位加载, 延迟到 updateTile 中解析) */
         int pendingUnitId = -1;
+
+        /** 非 null = 当前与队伍核心共享物品库 */
+        private CoreBuild linkedCore;
+
+        /** 是否已单位化 (本建筑位于某个大地单位的子世界里) */
+        public boolean unitized() {
+            return unit != null && unit.isAdded() && unit.ownsBuilding(this);
+        }
+
+        @Override
+        public float getPowerProduction() {
+            return unitized() ? unitPower / 60f : 0f;
+        }
+
+        /** 单位化时与玩家核心共用同一个物品模块; 还原时换回独立库存 */
+        private void syncCoreItems() {
+            CoreBuild core = unitized() ? team.core() : null;
+            if (core == linkedCore && (core == null || items == core.items)) return;
+            if (core != null) {
+                if (linkedCore == null) {
+                    // 首次链接: 自身库存并入核心
+                    items.each((item, amount) -> core.items.add(item, amount));
+                }
+                items = core.items;
+            } else {
+                items = new ItemModule();
+            }
+            linkedCore = core;
+        }
+
+        /** 收起前调用: 断开共享库存 */
+        public void unlink() {
+            if (linkedCore != null) items = new ItemModule();
+            linkedCore = null;
+            unit = null;
+            pendingUnitId = -1;
+        }
+
+        @Override
+        public int getMaximumAccepted(Item item) {
+            return linkedCore != null ? linkedCore.storageCapacity : super.getMaximumAccepted(item);
+        }
 
         /** 数据版本 1: 存档额外写入绑定的单位 id (旧存档 revision=0 不会多读字节) */
         @Override
@@ -152,6 +210,7 @@ public class TerraCore extends Block {
                     }
                 }
             }
+            syncCoreItems();
             if (unit != null) {
                 // 接收单位身上的物品到方块中
                 Item item = unit.item();

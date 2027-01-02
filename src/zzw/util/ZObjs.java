@@ -177,8 +177,6 @@ public class ZObjs {
         tetoNormal = createMmd("tetoNormal");
         tetoYandere = createMmd("tetoYandere");
         // 初音OBJ模型
-        mikuWhiteObj = createMikuObj("mikuWhiteObj");
-        mikuBlackObj = createMikuObj("mikuBlackObj");
          */
 
         // ★ 此事件是所有 WavefrontObject (含简单模型 cube/prism/flywheel 等) 的 .obj 数据加载入口,
@@ -232,10 +230,6 @@ public class ZObjs {
         loadObj(tetoYandere, "blander/重音teto/重音Teto yandere");
         centerMmd(tetoYandere);
         // 加载初音OBJ模型
-        loadObj(mikuWhiteObj, "blander/初音未来/初音未来_白");
-        centerMmd(mikuWhiteObj);
-        loadObj(mikuBlackObj, "blander/初音未来/初音未来_黑");
-        centerMmd(mikuBlackObj);
          */
         
         // ★ groundAtLoad 配置：薄片型模型贴地，立体型模型居中

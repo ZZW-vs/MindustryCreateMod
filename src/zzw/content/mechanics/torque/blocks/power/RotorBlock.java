@@ -46,6 +46,10 @@ public class RotorBlock extends PowerGenerator implements GraphBlockBase{
         super(name);
 
         rotate = consumesPower = outputsPower = true;
+        configurable = true;
+        saveConfig = true;
+        copyConfig = true;
+        config(Integer.class, (RotorBuild b, Integer v) -> b.mode = Mathf.clamp(v, 0, 2));
     }
 
     @Override
@@ -88,6 +92,42 @@ public class RotorBlock extends PowerGenerator implements GraphBlockBase{
     public class RotorBuild extends GeneratorBuild implements GraphBlockBase.GraphBuildBase{
         protected GraphModules gms;
         float topSpeed;
+        /** 0 = 自动 (电动/发电双向), 1 = 仅电动, 2 = 仅发电 */
+        int mode;
+        /** 平滑后的感应扭矩系数, 避免扭矩突变导致传动网抖动 */
+        float drive;
+
+        /** 无磁场时转子做不了功, 不再空耗电力; 发电模式不取电 */
+        @Override
+        public boolean shouldConsume(){
+            return mode != 2 && flux().getNetwork() != null && flux().getNetwork().flux() > 0.001f && super.shouldConsume();
+        }
+
+        @Override
+        public Integer config(){
+            return mode;
+        }
+
+        @Override
+        public void buildConfiguration(Table table){
+            table.table(mindustry.gen.Tex.pane, t -> {
+                t.margin(8f);
+                String[] names = {"自动", "电动机", "发电机"};
+                String[] tips = {"低于限速时耗电输出扭矩, 超过时发电", "只输出扭矩, 不反向制动", "不耗电, 从传动轴取力发电"};
+                for(int i = 0; i < 3; i++){
+                    int m = i;
+                    t.button(names[i], mindustry.ui.Styles.flatTogglet, () -> configure(m))
+                        .size(90f, 38f).pad(2f).checked(b -> mode == m);
+                }
+                t.row();
+                t.label(() -> "[lightgray]" + tips[mode]).colspan(3).padTop(6f);
+            });
+        }
+
+        @Override
+        public byte version(){
+            return 2;
+        }
 
         @Override
         public void created(){
@@ -148,14 +188,17 @@ public class RotorBlock extends PowerGenerator implements GraphBlockBase{
 
             gms.write(write);
             writeExt(write);
+            write.b(mode);
         }
 
         @Override
         public void read(Reads read, byte revision){
-            super.read(read, revision);
+            byte base = (byte)Math.min(revision, 1);
+            super.read(read, base);
 
-            gms.read(read, revision);
-            readExt(read, revision);
+            gms.read(read, base);
+            readExt(read, base);
+            if(revision >= 2) mode = read.b();
         }
 
         @Override
@@ -178,7 +221,7 @@ public class RotorBlock extends PowerGenerator implements GraphBlockBase{
             // 适配 v155.4: consumes.getPower().usage → consPower.usage
             float usage = consPower != null ? consPower.usage : 0f;
             table.add(new Bar(
-                () -> arc.Core.bundle.format("bar.poweroutput", Strings.fixed((getPowerProduction() - usage) * 60f * timeScale, 1)),
+                () -> arc.Core.bundle.format("bar.poweroutput", Strings.fixed((getPowerProduction() - (shouldConsume() ? usage * efficiency : 0f)) * 60f * timeScale, 1)),
                 () -> Pal.powerBar,
                 () -> productionEfficiency
             )).growX().row();
@@ -206,11 +249,16 @@ public class RotorBlock extends PowerGenerator implements GraphBlockBase{
             float netVel = net != null ? net.lastVelocity : 0f;
             float rotNeg = Mathf.clamp(netVel / topSpeed, 0f, 2f / Math.max(breakEven, 0.0001f));
 
-            productionEfficiency = Mathf.clamp(rotNeg * breakEven, 0f, 2f);
-            productionEfficiency *= rotPowerEfficiency;
+            // supply: 电网给转子的"驱动力"; 发电模式恒为 0, 传动轴纯做功
+            float supply = mode == 2 || !shouldConsume() ? 0f : efficiency;
+            float out = mode == 1 ? Math.min(rotNeg, supply) : rotNeg;
+            productionEfficiency = flux > 0.001f ? Mathf.clamp(out * breakEven, 0f, 2f) * rotPowerEfficiency : 0f;
 
-            // 感应扭矩: 磁通 * 基础扭矩 * (效率 - 转速比) * delta (PU132 原版公式)
-            tGraph.force = flux * baseTorque * (efficiency - rotNeg) * delta();
+            // 感应扭矩: 磁通 * 基础扭矩 * (驱动 - 转速比) * delta (PU132 原版公式)
+            float want = supply - rotNeg;
+            if(mode == 1) want = Math.max(want, 0f);
+            drive = Mathf.lerpDelta(drive, want, 0.15f);
+            tGraph.force = flux * baseTorque * drive * delta();
         }
 
         @Override

@@ -17,19 +17,16 @@ import mindustry.content.Fx;
 import mindustry.entities.Effect;
 import mindustry.entities.Fires;
 import mindustry.entities.Units;
-import mindustry.gen.Building;
 import mindustry.gen.Teamc;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Pal;
-import mindustry.type.Item;
 import mindustry.world.Tile;
-import mindustry.world.blocks.defense.turrets.ItemTurret;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
 import mindustry.world.blocks.environment.Prop;
 
 /**
  * 大地 (terra) 与单位、炮台、环境的交互, 以及外观特效。
- * 数值刻意保守: 护航修复 15/秒, 下洗气流 12 伤害/秒, 补弹走队伍核心库存 (不凭空产弹)。
+ * 数值刻意保守: 护航修复 15/秒, 下洗气流 12 伤害/秒, 子世界炮台不自动补弹。
  */
 public final class TerraSystems{
     private static final float slowTick = 30f, fxTick = 7f, escortRange = 220f;
@@ -56,7 +53,6 @@ public final class TerraSystems{
         if((w.slowTimer += Time.delta) >= slowTick){
             w.slowTimer = 0f;
             if(!Vars.net.client()){
-                resupply(w);
                 escort(w);
                 terrain(w);
             }
@@ -64,30 +60,6 @@ public final class TerraSystems{
         if(!Vars.headless && (w.fxTimer += Time.delta) >= fxTick){
             w.fxTimer = 0f;
             wake(w);
-        }
-    }
-
-    private static void resupply(WorldUnitEntity w){
-        Building core = w.team.core();
-        if(core == null || core.items == null) return;
-        for(TurretBuild t : w.turrets){
-            if(!(t instanceof ItemTurret.ItemTurretBuild) || !(t.block instanceof ItemTurret block)) continue;
-            if(t.totalAmmo >= block.maxAmmo / 2) continue;
-            Item pick = null;
-            if(t.ammo.size > 0 && t.ammo.peek() instanceof ItemTurret.ItemEntry entry){
-                pick = entry.item;
-            }else{
-                for(Item item : block.ammoTypes.keys()){
-                    if(core.items.get(item) > 0){
-                        pick = item;
-                        break;
-                    }
-                }
-            }
-            if(pick != null && core.items.get(pick) > 0 && t.acceptItem(t, pick)){
-                core.items.remove(pick, 1);
-                t.handleItem(t, pick);
-            }
         }
     }
 

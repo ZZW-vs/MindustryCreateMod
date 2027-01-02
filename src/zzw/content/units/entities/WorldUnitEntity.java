@@ -674,7 +674,7 @@ public class WorldUnitEntity extends UnitEntity {
             Seq<Unit> subs = ((WorldUnitEntity) u).subUnits;
             for (int i = 0; i < subs.size; i++) {
                 Unit s = subs.get(i);
-                if (s == null || !s.isAdded() || s.dead || s.type == null) continue;
+                if (s == null || !s.isAdded() || s.dead || s.type == null || s.type.flying) continue;
                 if (s.elevation < DECK_FLY_EPS) s.elevation = DECK_FLY_EPS;
             }
         }
@@ -722,7 +722,7 @@ public class WorldUnitEntity extends UnitEntity {
             Seq<Unit> subs = ((WorldUnitEntity) u).subUnits;
             for (int i = 0; i < subs.size; i++) {
                 Unit s = subs.get(i);
-                if (s == null || !s.isAdded() || s.dead || s.type == null) continue;
+                if (s == null || !s.isAdded() || s.dead || s.type == null || s.type.flying) continue;
 
                 if (deckBoostIntent(s)) {
                     // 真实低空飞行: 保留引擎给出的高度, 至少保证处于飞行态
@@ -760,6 +760,131 @@ public class WorldUnitEntity extends UnitEntity {
         // ★ 创建空白子世界 (与读档恢复共用)
         createWorld();
         absorb();
+        boardNearby();
+    }
+
+    /** 当前世界上下文中, 列表内建筑的全部电力连线 */
+    private static Seq<Building[]> collectWires(Seq<Building> list) {
+        Seq<Building[]> out = new Seq<>();
+        for (Building b : list) {
+            if (b.power == null) continue;
+            for (int i = 0; i < b.power.links.size; i++) {
+                Building o = Vars.world.build(b.power.links.get(i));
+                if (o != null && o.power != null) out.add(new Building[]{b, o});
+            }
+        }
+        return out;
+    }
+
+    private static void detachPower(Building b) {
+        if (b.power != null) b.powerGraphRemoved();
+    }
+
+    private static void freshPower(Building b) {
+        if (b.power == null) return;
+        b.power.links.clear();
+        b.power.graph = new mindustry.world.blocks.power.PowerGraph();
+        b.power.graph.add(b);
+    }
+
+    private static void wire(Building a, Building b) {
+        a.power.links.addUnique(b.pos());
+        b.power.links.addUnique(a.pos());
+        a.power.graph.addGraph(b.power.graph);
+    }
+
+    /** 单位化瞬间把范围内的己方单位 (含空军) 一起带进子世界 */
+    protected void boardNearby() {
+        for (Unit u : Groups.unit) {
+            if (u == this || u.dead || u.type == null || u.team != team) continue;
+            if (u instanceof WorldUnitEntity || u.type.naval) continue;
+            // 玩家正在操控的飞行单位不带走, 避免被平台拖拽
+            if (u.isPlayer() && u.type.flying) continue;
+            if (!containsWorldPoint(u.x, u.y)) continue;
+            fallOffBanned.remove(u.id);
+            if (!subUnits.contains(u)) subUnits.add(u);
+        }
+    }
+
+    /**
+     * 收起: 子世界建筑原样放回主世界, 单位移除, 大地核心变回方块。
+     * @return false = 下方空间不足, 什么都不改
+     */
+    public boolean deploy() {
+        if (unitWorld == null || Vars.net.client()) return false;
+        restoreMainCore();
+        if (mainCore == null) return false;
+
+        float snapped = Math.round(rotation / 90f) * 90f;
+        float r = snapped - 90f;
+        int quarter = Math.floorMod(Math.round(r / 90f), 4);
+        float cx = subCX(), cy = subCY(), ts = Vars.tilesize;
+
+        // 以大地核心为锚点对齐主世界网格, 其余建筑按相同偏移平移
+        vec.set(mainCore.x - cx, mainCore.y - cy).rotate(r).add(x, y);
+        float offX = Math.round((vec.x - mainCore.block.offset) / ts) * ts + mainCore.block.offset - vec.x;
+        float offY = Math.round((vec.y - mainCore.block.offset) / ts) * ts + mainCore.block.offset - vec.y;
+
+        int n = buildings.size;
+        int[] txs = new int[n], tys = new int[n];
+        IntSet used = new IntSet();
+        for (int i = 0; i < n; i++) {
+            Building b = buildings.get(i);
+            vec.set(b.x - cx, b.y - cy).rotate(r).add(x + offX, y + offY);
+            txs[i] = Math.round((vec.x - b.block.offset) / ts);
+            tys[i] = Math.round((vec.y - b.block.offset) / ts);
+            int lo = -(b.block.size - 1) / 2;
+            for (int dx = lo; dx < lo + b.block.size; dx++) {
+                for (int dy = lo; dy < lo + b.block.size; dy++) {
+                    Tile t = Vars.world.tile(txs[i] + dx, tys[i] + dy);
+                    if (t == null || t.build != null || (t.solid() && !t.block().alwaysReplace)
+                        || (t.floor().isDeep() && !b.block.floating && !b.block.placeableLiquid)
+                        || !used.add(t.pos())) return false;
+                }
+            }
+        }
+
+        Seq<Building[]> wires;
+        pushWorld(unitWorld);
+        try {
+            wires = collectWires(buildings);
+        } finally {
+            popWorld();
+        }
+
+        Seq<Building> moved = new Seq<>(buildings);
+        pushWorld(unitWorld);
+        try {
+            for (Building b : moved) {
+                if (b instanceof TerraCore.TerraCoreBuild core) core.unlink();
+                detachPower(b);
+                b.tile.remove();
+                freshPower(b);
+            }
+        } finally {
+            popWorld();
+        }
+
+        for (int i = 0; i < n; i++) {
+            Building b = moved.get(i);
+            Tile t = Vars.world.tile(txs[i], tys[i]);
+            int rot = b.block.rotate ? Math.floorMod(b.rotation + quarter, 4) : b.rotation;
+            t.setBlock(b.block, b.team, rot, () -> b);
+            b.set(t.drawx(), t.drawy());
+        }
+        for (Building b : moved) b.updateProximity();
+        for (Building[] w : wires) wire(w[0], w[1]);
+
+        buildings.clear();
+        turrets.clear();
+        buildingIds.clear();
+        subUnits.clear();
+        mainCore = null;
+        unitWorld = null;
+        buildMode = false;
+        mindustry.content.Fx.placeBlock.at(x, y, 8f);
+        remove();
+        return true;
     }
 
     /**
@@ -783,9 +908,10 @@ public class WorldUnitEntity extends UnitEntity {
             data.buildingTree.intersect(Tmp.r1, tmp);
         }
 
-        tmpLinks.clear();
         tmpAdded.clear();
         int absorbed = 0;
+        // 拆除任何建筑之前先记录全部电力连接 (拆除过程会清掉连线)
+        Seq<Building[]> wires = collectWires(tmp);
         for (Building building : tmp) {
             if (validPlace(building.tile) && tmpAdded.add(building.id)) {
                 // ★ 大地核心: 第一个被吸收的 TerraCore 记录为主核心 (不可拆除);
@@ -807,23 +933,6 @@ public class WorldUnitEntity extends UnitEntity {
                 //   叠加后反而偏右 1 格, 已移除)
                 final int ftx = tx;
 
-                if (building.power != null && building instanceof PowerNodeBuild && !building.power.links.isEmpty()) {
-                    IntSeq seq = building.power.links, nseq = new IntSeq();
-                    for (int i = 0; i < seq.size; i++) {
-                        int pos = seq.get(i);
-                        // 链接目标 tile 中心像素 (= 坐标*8) → 子世界 tile (同样向量旋转)
-                        vec.set(Point2.x(pos) * Vars.tilesize, Point2.y(pos) * Vars.tilesize)
-                            .sub(x, y).rotate(-(rotation - 90f)).add(subCX(), subCY());
-                        int cx = Math.round(vec.x / Vars.tilesize), cy = Math.round(vec.y / Vars.tilesize);
-                        if (valid(cx, cy)) {
-                            nseq.add(Point2.pack(cx, cy));
-                        }
-                    }
-                    if (!nseq.isEmpty()) {
-                        tmpLinks.put(building.id, nseq);
-                    }
-                }
-
                 tmpr.add(() -> {
                     // ★ 建筑像素坐标对齐到子世界 tile 中心 (offset + tile*8):
                     //   与原版世界建筑完全一致的网格行为, 消除向量旋转的亚 tile 相位误差,
@@ -834,7 +943,9 @@ public class WorldUnitEntity extends UnitEntity {
                     building.y = st.drawy();
                 });
 
+                detachPower(building);
                 building.tile.remove();
+                freshPower(building);
                 buildings.add(building);
                 buildingIds.add(building.id);
                 absorbed++;
@@ -857,21 +968,9 @@ public class WorldUnitEntity extends UnitEntity {
             buildings.get(i).updateProximity();
         }
 
-        // ★ 电力节点链接重映射真正写入 (PU132 setup 的 configureAny 步骤, 原移植只算未写):
-        //   absorb 前半段只把重映射后的链接坐标存进 tmpLinks, 节点 power.links 仍是
-        //   主世界旧坐标 —— 子世界里 world.build 查不到目标 → 激光连线不显示、图不通
-        for (int i = 0; i < buildings.size; i++) {
-            Building b = buildings.get(i);
-            if (b instanceof PowerNodeBuild) {
-                IntSeq seq = tmpLinks.get(b.id);
-                if (seq != null && b.power != null) {
-                    b.power.links.clear();
-                    for (int j = 0; j < seq.size; j++) {
-                        // configureAny → Integer 配置 → world.build(pos) 查目标 (子世界上下文)
-                        b.configureAny(seq.get(j));
-                    }
-                }
-            }
+        // 按记录重新接线 (两端都进了子世界才保留)
+        for (Building[] w : wires) {
+            if (buildings.contains(w[0], true) && buildings.contains(w[1], true)) wire(w[0], w[1]);
         }
 
         rebuildFromBuildings();
@@ -880,7 +979,6 @@ public class WorldUnitEntity extends UnitEntity {
         popWorld();
         tmpr.clear();
         tmp.clear();
-        tmpLinks.clear();
         return absorbed;
     }
 

@@ -286,35 +286,101 @@ public class ModularConstructor extends Block{
             return false;
         }
 
+        /** 界面当前查看的等级页 */
+        int viewTier = -1;
+
         @Override
         public void buildConfiguration(Table table){
-            ButtonGroup<ImageButton> group = new ButtonGroup<>();
-            int lastTier = -1;
-            table.setBackground(Styles.black3);
-            Table cont = null;
-            table.add(Core.bundle.format("stat.unity.currentTier", tier + 1));
-            table.row();
-            for(ModularConstructorPlan plan : sortedPlans){
-                if(!plan.unit.unlockedNow() || plan.tier > tier) continue;
-                if(plan.tier != lastTier){
-                    if(lastTier != -1) table.row();
-                    lastTier = plan.tier;
-                    table.add("[lightgray]T" + (plan.tier + 1) + ":");
-                    table.row();
-                    cont = new Table();
-                    cont.defaults().size(40);
-                    table.add(cont);
-                }
-                if(cont != null){
-                    // 适配 v155.4: Styles.clearToggleTransi → Styles.clearTogglei (重命名)
-                    // 适配 v155.4: input.frag.config → input.config (frag 已移除)
-                    ImageButton button = cont.button(Tex.whiteui, Styles.clearTogglei, 24, () ->
-                    Vars.control.input.config.hideConfig()).group(group).get();
-                    button.changed(() -> currentPlan = button.isChecked() ? plan.index : -1);
-                    button.getStyle().imageUp = new TextureRegionDrawable(plan.unit.uiIcon);
-                    button.update(() -> button.setChecked(currentPlan == plan.index));
-                }
+            if(viewTier < 0){
+                viewTier = currentPlan >= 0 && currentPlan < plans.size ? plans.get(currentPlan).tier : Math.min(tier, maxTier);
             }
+            Table root = new Table(Styles.black6);
+            root.margin(10f);
+            table.add(root).width(440f);
+
+            // ===== 状态栏: 等级 / 当前生产 / 进度 =====
+            root.table(head -> {
+                head.left();
+                head.table(Tex.pane, icon -> icon.image(() -> currentPlan < 0 ? Icon.units.getRegion()
+                    : plans.get(currentPlan).unit.uiIcon).size(48f).scaling(Scaling.fit)).size(64f).padRight(8f);
+                head.table(info -> {
+                    info.left().defaults().left();
+                    info.label(() -> currentPlan < 0 ? "[lightgray]未选择生产目标"
+                        : "[accent]" + plans.get(currentPlan).unit.localizedName).row();
+                    info.label(() -> Core.bundle.format("stat.unity.currentTier", tier + 1)
+                        + "  [gray]/ " + (maxTier + 1) + "  [lightgray]模块 " + module.graph.all.size).row();
+                    info.add(new Bar(
+                        () -> {
+                            if(currentPlan < 0) return "待机";
+                            ModularConstructorPlan p = plans.get(currentPlan);
+                            if(p.tier > tier) return "模块等级不足";
+                            float time = progressTime(p);
+                            return (int)(Mathf.clamp(progress / time) * 100) + "%  剩余 "
+                                + formatTime(Mathf.ceil(Math.max(time - progress, 0f) / 60f));
+                        },
+                        () -> buildColor,
+                        () -> currentPlan < 0 ? 0f : Mathf.clamp(progress / progressTime(plans.get(currentPlan)))
+                    )).height(20f).growX().padTop(4f);
+                }).growX();
+            }).growX().row();
+
+            // ===== 等级标签页 =====
+            Table grid = new Table();
+            root.table(tabs -> {
+                for(int i = 0; i <= maxTier; i++){
+                    int t = i;
+                    tabs.button("T" + (i + 1), Styles.flatTogglet, () -> {
+                        viewTier = t;
+                        rebuildGrid(grid);
+                    }).growX().height(34f).pad(2f).checked(x -> viewTier == t);
+                }
+            }).growX().padTop(8f).row();
+            root.pane(grid).growX().maxHeight(200f).row();
+            rebuildGrid(grid);
+
+            // ===== 材料需求 (现有 / 需要) =====
+            Table cost = new Table();
+            int[] shown = {-2};
+            cost.update(() -> {
+                if(shown[0] == currentPlan) return;
+                shown[0] = currentPlan;
+                cost.clear();
+                if(currentPlan < 0) return;
+                int n = 0;
+                for(ItemStack stack : plans.get(currentPlan).requirements){
+                    cost.table(c -> {
+                        c.left();
+                        c.image(stack.item.uiIcon).size(22f).padRight(4f);
+                        c.label(() -> (items.get(stack.item) >= stack.amount ? "[green]" : "[scarlet]")
+                            + items.get(stack.item) + "[lightgray]/" + stack.amount).left();
+                    }).width(138f).left().pad(2f);
+                    if(++n % 3 == 0) cost.row();
+                }
+            });
+            root.add(cost).growX().padTop(8f);
+        }
+
+        private void rebuildGrid(Table grid){
+            grid.clear();
+            if(viewTier > tier){
+                grid.add("[orange]需要连接模块提升到 T" + (viewTier + 1) + " 后才能生产").pad(4f).colspan(4).row();
+            }
+            int n = 0;
+            for(ModularConstructorPlan plan : sortedPlans){
+                if(plan.tier != viewTier || !plan.unit.unlockedNow()) continue;
+                Button button = grid.button(c -> {
+                    c.image(plan.unit.uiIcon).size(44f).scaling(Scaling.fit).row();
+                    c.add(plan.unit.localizedName).fontScale(0.75f).width(96f).ellipsis(true)
+                        .get().setAlignment(arc.util.Align.center);
+                    c.row();
+                    c.add("[lightgray]" + formatTime(plan.time)).fontScale(0.7f);
+                }, Styles.flatTogglet, () -> configure(currentPlan == plan.index ? -1 : plan.index))
+                    .size(104f, 92f).pad(2f).get();
+                button.setDisabled(() -> plan.tier > tier);
+                button.update(() -> button.setChecked(currentPlan == plan.index));
+                if(++n % 4 == 0) grid.row();
+            }
+            if(n == 0) grid.add("[gray]本级暂无已解锁单位").pad(12f);
         }
 
         @Override
@@ -523,8 +589,8 @@ public class ModularConstructor extends Block{
         }
 
         @Override
-        public void read(Reads read){
-            super.read(read);
+        public void read(Reads read, byte revision){
+            super.read(read, revision);
             currentPlan = read.s();
             tier = read.s();
             progress = read.f();

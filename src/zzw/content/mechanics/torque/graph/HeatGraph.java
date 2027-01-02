@@ -12,6 +12,8 @@ import zzw.content.mechanics.torque.modules.GraphHeatModule;
  */
 public class HeatGraph extends BaseGraph<GraphHeatModule, HeatGraph>{
     float lastHeatFlow;
+    /** 全局温度上限 (℃) */
+    public static final float MAX_CELSIUS = 100000f;
 
     @Override
     public HeatGraph create(){
@@ -33,6 +35,7 @@ public class HeatGraph extends BaseGraph<GraphHeatModule, HeatGraph>{
             // ★ 边界兜底: 任何异常 (容量为 0 / 外部直接改 heat) 都可能产生负热量或 NaN,
             //   负开尔文会让热色叠加常亮且无法自行恢复, 这里统一钳到 0K 并清理非有限值
             if(!Float.isFinite(module.heat) || module.heat < 0f) module.heat = 0f;
+            module.heat = Math.min(module.heat, (MAX_CELSIUS + 273.15f) * module.graph.baseHeatCapacity);
             lastHeatFlow += module.heatBuffer;
         }
     }

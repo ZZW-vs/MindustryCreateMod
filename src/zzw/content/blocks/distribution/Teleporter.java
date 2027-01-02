@@ -10,6 +10,8 @@ import arc.scene.ui.layout.*;
 import arc.struct.*;
 import arc.util.*;
 import arc.util.io.*;
+import mindustry.Vars;
+import mindustry.type.Liquid;
 import mindustry.entities.units.*;
 import mindustry.game.EventType.*;
 import mindustry.game.*;
@@ -102,6 +104,9 @@ public class Teleporter extends Block {
         saveConfig = true;
         unloadable = false;
         hasItems = true;
+        hasLiquids = true;
+        outputsLiquid = true;
+        liquidCapacity = 120f;
         // 颜色频道配置 (0-11)
         config(Integer.class, (TeleporterBuild build, Integer value) -> {
             if (value < -1 || value >= selection.length) return;
@@ -247,6 +252,7 @@ public class Teleporter extends Block {
         public void updateTile() {
             onDuration();
             if (items.any()) dump();
+            dumpAllLiquids();
             if (isTeamChanged()) {
                 if (toggle != -1) {
                     teleporters[team.id][toggle].add(this);
@@ -270,21 +276,19 @@ public class Teleporter extends Block {
         public void buildConfiguration(Table table){
             table.clear();
 
-            // ===== 顶部: 当前配置状态 (实时刷新) =====
-            Table header = new Table(Tex.pane);
-            header.margin(6f);
-            header.left().add(new Element(){{
-                setSize(12f, 12f);
-            }
-                @Override
-                public void draw(){
-                    Draw.color(displayColor());
-                    Fill.crect(x, y, width, height);
-                    Draw.reset();
-                }
-            }).padRight(5f);
-            header.label(() -> "[lightgray]当前: [white]" + displayName()).left().growX();
-            table.add(header).growX().pad(2f).padBottom(6f).row();
+            // ===== 顶部: 状态卡片 =====
+            Table card = new Table(Styles.black6);
+            card.margin(10f);
+            card.image(Tex.whiteui).size(6f, 58f).padRight(10f)
+                .update(i -> i.setColor(displayColor()));
+            card.table(info -> {
+                info.left().defaults().left();
+                info.add("[accent]传送器[] [gray]物品 · 液体 · 气体").row();
+                info.label(() -> "[white]" + displayName() + (toggle == -1 && customSignal == null ? ""
+                    : linkCount() > 1 ? "  [green]已连通 " + linkCount() + " 台" : "  [orange]等待对端")).row();
+                info.label(() -> contentText()).wrap().width(280f);
+            }).growX();
+            table.add(card).width(330f).padBottom(6f).row();
 
             // ===== 标签页按钮 (默认打开当前配置所在的页) =====
             Table tabBtns = new Table();
@@ -337,20 +341,24 @@ public class Teleporter extends Block {
         /** 重建颜色频道标签页 (4 列色块网格 + 每格 tooltip + 取消选择) */
         private void rebuildColorTab(Table content){
             content.clear();
-            content.table(Tex.pane, t -> {
+            content.table(Styles.black6, t -> {
                 t.margin(8f);
                 for(int i = 0; i < selection.length; i++){
                     int j = i;
-                    ImageButton button = t.button(Tex.whiteui, Styles.clearTogglei, 24f, () -> {}).size(40f).pad(2f).get();
-                    button.changed(() -> configure(button.isChecked() ? j : -1));
-                    button.getStyle().imageUpColor = selection[j];
+                    Button button = t.button(c -> {
+                        c.image(Tex.whiteui).color(selection[j]).size(18f).padRight(6f);
+                        c.add(colorNames[j]).growX().left();
+                        c.label(() -> {
+                            int n = teleporters[team.id][j].size;
+                            return n == 0 ? "" : "[lightgray]" + n;
+                        });
+                    }, Styles.flatTogglet, () -> configure(toggle == j ? -1 : j)).size(102f, 30f).pad(1f).get();
                     button.update(() -> button.setChecked(toggle == j));
-                    addTooltip(button, "[accent]频道: [white]" + colorNames[j]);
-                    if(i % 4 == 3) t.row();
+                    if(i % 3 == 2) t.row();
                 }
                 t.row();
-                t.button("@cancel", Styles.flatt, () -> configure(-1)).size(110f, 28f).padTop(6f);
-            }).growX().pad(4f);
+                t.button("@cancel", Icon.cancelSmall, Styles.flatt, () -> configure(-1)).colspan(3).growX().height(34f).padTop(6f);
+            }).width(330f);
         }
 
         /** 重建自定义信号标签页 (输入区 + 本队信号列表, 显示批注与成员数) */
@@ -522,6 +530,63 @@ public class Teleporter extends Block {
                 }
             }
             return null;
+        }
+
+        private void dumpAllLiquids() {
+            for (Liquid liquid : Vars.content.liquids()) {
+                if (liquids.get(liquid) > 0.01f) dumpLiquid(liquid);
+            }
+        }
+
+        /** 当前频道/信号的下一个目标, 没有则返回 null */
+        private TeleporterBuild nextTarget() {
+            if (toggle != -1) return findLink(toggle);
+            if (customSignal != null) return findLinkCustom(customSignal);
+            return null;
+        }
+
+        /** 液体/气体: 直接把目的地指向对端传送器, 流速按对端实际液位计算 */
+        @Override
+        public Building getLiquidDestination(Building from, Liquid liquid) {
+            if (from instanceof TeleporterBuild || !canConsume()) return this;
+            TeleporterBuild other = nextTarget();
+            return other == null ? this : other;
+        }
+
+        @Override
+        public boolean acceptLiquid(Building source, Liquid liquid) {
+            if (source == this || source instanceof TeleporterBuild) return false;
+            if (toggle == -1 && customSignal == null) return false;
+            return linkCount() > 1 && liquids.get(liquid) < block.liquidCapacity - 0.001f;
+        }
+
+        @Override
+        public void handleLiquid(Building source, Liquid liquid, float amount) {
+            liquids.add(liquid, Math.min(amount, block.liquidCapacity - liquids.get(liquid)));
+        }
+
+        /** 当前频道内的传送器数量 (含自己) */
+        protected int linkCount() {
+            if (toggle != -1) return teleporters[team.id][toggle].size;
+            if (customSignal == null) return 0;
+            SignalInfo info = customSignals[team.id].get(customSignal);
+            return info == null ? 0 : info.members.size;
+        }
+
+        /** 缓存内容摘要 (界面用) */
+        protected String contentText() {
+            StringBuilder out = new StringBuilder("[lightgray]物品 [white]" + items.total());
+            float total = 0f;
+            for (Liquid liquid : Vars.content.liquids()) {
+                float a = liquids.get(liquid);
+                if (a > 0.5f) {
+                    out.append("  ").append(liquid.gas ? "气体 " : "液体 ").append(liquid.localizedName)
+                        .append(' ').append((int) a);
+                    total += a;
+                }
+            }
+            if (total <= 0f) out.append("  流体 [white]空");
+            return out.toString();
         }
 
         @Override
