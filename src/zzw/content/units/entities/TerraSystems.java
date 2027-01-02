@@ -3,8 +3,6 @@ package zzw.content.units.entities;
 import arc.graphics.Blending;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
-import arc.graphics.g2d.Fill;
-import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
 import arc.math.Angles;
 import arc.math.Mathf;
@@ -12,7 +10,6 @@ import arc.util.Time;
 import arc.util.Tmp;
 import mindustry.Vars;
 import mindustry.ai.types.CommandAI;
-import mindustry.content.Blocks;
 import mindustry.content.Fx;
 import mindustry.entities.Effect;
 import mindustry.entities.Fires;
@@ -22,7 +19,6 @@ import mindustry.graphics.Drawf;
 import mindustry.graphics.Pal;
 import mindustry.world.Tile;
 import mindustry.world.blocks.defense.turrets.Turret.TurretBuild;
-import mindustry.world.blocks.environment.Prop;
 
 /**
  * 大地 (terra) 与单位、炮台、环境的交互, 以及外观特效。
@@ -79,7 +75,12 @@ public final class TerraSystems{
         });
     }
 
-    /** 扫过地面: 灭火, 碾碎装饰碎石。 */
+    /**
+     * 扫过地面: 只灭火。
+     * <p>★ 不破坏任何方块: 甲板是空军单位, 从它下方经过的地形一律保持原样。
+     * (此前这里会把"装饰块"清成空气, 而 {@code StaticWall} 等墙体也继承自
+     * {@code Prop}, 于是连正常游戏里无法破坏的地图墙体都会随飞行被抹掉。)</p>
+     */
     private static void terrain(WorldUnitEntity w){
         float rot = w.rotation - 90f;
         for(float ox = -w.platW() / 2f; ox <= w.platW() / 2f; ox += 16f){
@@ -87,10 +88,6 @@ public final class TerraSystems{
                 Tile tile = Vars.world.tileWorld(w.x + Angles.trnsx(rot, ox, oy), w.y + Angles.trnsy(rot, ox, oy));
                 if(tile == null) continue;
                 Fires.extinguish(tile, 100f);
-                if(tile.block() instanceof Prop){
-                    Fx.breakProp.at(tile.worldx(), tile.worldy(), 1f, tile.block().mapColor);
-                    tile.setNet(Blocks.air);
-                }
             }
         }
     }
@@ -98,7 +95,8 @@ public final class TerraSystems{
     /** 推进器尾迹: 水面起涟漪与水花, 陆地扬起与地表同色的尘土。 */
     private static void wake(WorldUnitEntity w){
         boolean moving = w.vel.len2() > 0.01f;
-        float rot = w.rotation - 90f, hw = w.platW() / 2f + 19f, hh = w.platH() / 2f - 14f;
+        // ★ 尾迹落点贴回舰体边缘 (原先 hw 额外 +19 是为了对准已移除的四角悬浮推进器)
+        float rot = w.rotation - 90f, hw = w.platW() / 2f - 8f, hh = w.platH() / 2f - 14f;
         for(int i = 0; i < 4; i++){
             if(!moving && !Mathf.chance(0.2f)) continue;
             float sx = i % 2 == 0 ? -1 : 1, sy = i < 2 ? -1 : 1;
@@ -115,10 +113,9 @@ public final class TerraSystems{
         }
     }
 
-    /** 舰体发光槽、悬浮推进器与夜航探照灯。 */
+    /** 舰体发光槽与夜航探照灯 (四角悬浮推进器已移除, 舰体外观全部由贴图表现)。 */
     public static void draw(WorldUnitEntity w, TextureRegion glow, float speed){
-        float rot = w.rotation - 90f, hw = w.platW() / 2f + 19f, hh = w.platH() / 2f - 14f;
-        float power = 0.7f + Mathf.clamp(w.vel.len() / Math.max(speed, 0.01f)) * 0.6f;
+        float rot = w.rotation - 90f;
         float hurt = 1f - Mathf.clamp(w.healthf());
 
         if(glow != null && glow.found()){
@@ -128,32 +125,6 @@ public final class TerraSystems{
             Draw.color(Tmp.c1, 0.22f + Mathf.absin(Time.time, 14f - hurt * 10f, 0.28f));
             Draw.rect(glow, w.x, w.y, rot);
             Draw.blend();
-        }
-
-        for(int i = 0; i < 4; i++){
-            float sx = i % 2 == 0 ? -1 : 1, sy = i < 2 ? -1 : 1;
-            float px = w.x + Angles.trnsx(rot, sx * hw, sy * hh);
-            float py = w.y + Angles.trnsy(rot, sx * hw, sy * hh);
-            float pulse = power * (1f + Mathf.absin(Time.time + sy * 20f, 5f, 0.14f));
-            // 装甲短舱
-            Draw.color(Pal.darkestGray);
-            Fill.poly(px, py, 6, 13f, rot);
-            Draw.color(Pal.gray);
-            Fill.poly(px, py, 6, 10f, rot);
-            Draw.color(Pal.darkestGray);
-            Fill.circle(px, py, 7.5f);
-            // 离子喷口
-            Draw.blend(Blending.additive);
-            Draw.color(w.team.color, 0.45f);
-            Fill.circle(px, py, 7f * pulse);
-            Draw.color(Color.white, 0.75f);
-            Fill.circle(px, py, 2.4f * pulse);
-            Draw.blend();
-            Lines.stroke(1.4f, w.team.color);
-            for(int k = 0; k < 3; k++){
-                Lines.arc(px, py, 7.6f, 0.12f, Time.time * 3f * sx + k * 120f);
-            }
-            Drawf.light(px, py, 44f * pulse, w.team.color, 0.6f);
         }
 
         // 舰首两盏探照灯 (仅黑暗环境可见)

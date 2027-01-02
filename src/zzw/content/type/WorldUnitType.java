@@ -498,7 +498,7 @@ public class WorldUnitType extends UnityUnitType {
     public void drawBody(Unit unit) {
         float z = Draw.z();
 
-        // 四角悬浮引擎 (画在舰体下方)
+        // 舰体发光槽 (四角悬浮推进器已移除, 只保留贴图外观与探照灯)
         // 先执行正常的单位 body 渲染
         super.drawBody(unit);
 
