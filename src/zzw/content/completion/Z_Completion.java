@@ -6,6 +6,7 @@ import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Lines;
 import arc.graphics.g2d.TextureRegion;
 import arc.math.Mathf;
+import arc.math.geom.Vec2;
 import arc.util.Time;
 import mindustry.content.Fx;
 import mindustry.content.Items;
@@ -166,6 +167,13 @@ public class Z_Completion{
             craftEffect = Fx.none;
             spinSpeed = 1.5f;
             press = true;
+            // PU 原版 9 个物料槽位 (中心 + 四边中点 + 四角), 绘制时按此摆放待压的煤
+            itemPlace = new Vec2[]{
+                new Vec2(-4f, -4f), new Vec2(0f, -4f), new Vec2(4f, -4f),
+                new Vec2(-4f, 0f), new Vec2(4f, 0f),
+                new Vec2(-4f, 4f), new Vec2(0f, 4f), new Vec2(4f, 4f),
+                new Vec2(0f, 0f)
+            };
             addGraph(new GraphTorqueConsume(60f, 8f, 0.7f, 0.05f, 0.3f).setAccept(0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0));
         }};
 
